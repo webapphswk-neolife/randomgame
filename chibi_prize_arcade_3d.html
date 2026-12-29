@@ -1,0 +1,2766 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Chibi Prize Arcade 3D — ตู้คีบกาชาปอง & พลิงโกะสุ่มของรางวัล</title>
+
+  <!-- Google Fonts: Prompt & Kanit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;700;800;900&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #fdf2f8;
+      font-family: 'Prompt', sans-serif;
+      color: #1e293b;
+    }
+
+    .font-display {
+      font-family: 'Kanit', sans-serif;
+    }
+
+    /* Fullscreen 3D Canvas */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      cursor: grab;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+    #canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Bright Pastel Chibi Glass Panels */
+    .glass-panel {
+      background: rgba(255, 255, 255, 0.84);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 2px solid rgba(244, 114, 182, 0.4);
+      box-shadow: 0 10px 30px rgba(236, 72, 153, 0.18), 0 4px 12px rgba(14, 165, 233, 0.12);
+      color: #1e293b;
+    }
+
+    .glass-pill {
+      background: rgba(255, 255, 255, 0.82);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 2px solid rgba(251, 146, 60, 0.35);
+      color: #334155;
+    }
+
+    /* Candy Chibi Primary Action Button */
+    .btn-arcade-play {
+      background: linear-gradient(135deg, #fb7185 0%, #f472b6 48%, #f59e0b 100%);
+      box-shadow: 0 6px 24px rgba(244, 114, 182, 0.55), inset 0 2px 3px rgba(255, 255, 255, 0.65);
+      border: 2px solid #ffffff;
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .btn-arcade-play:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.04);
+      box-shadow: 0 10px 32px rgba(244, 114, 182, 0.72), inset 0 2px 4px rgba(255, 255, 255, 0.75);
+    }
+    .btn-arcade-play:active:not(:disabled) {
+      transform: translateY(1px) scale(0.97);
+    }
+    .btn-arcade-play:disabled {
+      opacity: 0.52;
+      cursor: not-allowed;
+      filter: grayscale(0.35);
+    }
+
+    /* Mode Switcher Active Styles */
+    .mode-btn {
+      transition: all 0.22s ease;
+    }
+    .mode-btn.active-gacha {
+      background: linear-gradient(135deg, #f472b6, #fb7185);
+      border-color: #ffffff;
+      box-shadow: 0 4px 14px rgba(244, 114, 182, 0.45);
+      color: #ffffff;
+    }
+    .mode-btn.active-plinko {
+      background: linear-gradient(135deg, #38bdf8, #818cf8);
+      border-color: #ffffff;
+      box-shadow: 0 4px 14px rgba(56, 189, 248, 0.45);
+      color: #ffffff;
+    }
+
+    /* Winner Modal Animation */
+    @keyframes winnerPop {
+      0% { opacity: 0; transform: scale(0.8) translateY(24px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .winner-card-anim {
+      animation: winnerPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Confetti Canvas */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 45;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.7); }
+
+    input, textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D Arcade Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Confetti Overlay -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- ==================== TOP HUD ==================== -->
+  <header class="fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 flex items-start justify-between gap-3 pointer-events-none">
+    <!-- Left: Event Title & Prize Mode Info -->
+    <div class="flex flex-col gap-2 pointer-events-auto max-w-[52%] sm:max-w-xs">
+      <div class="glass-panel rounded-2xl px-3.5 py-2.5 flex items-center gap-3 border-pink-300">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-pink-400 via-rose-400 to-amber-300 flex items-center justify-center text-white text-lg shadow-md shrink-0">
+          <i class="fa-solid fa-gift"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="text-[10px] sm:text-[11px] uppercase tracking-wider text-pink-500 font-bold">CHIBI PRIZE ARCADE • สุ่มของรางวัล</div>
+          <div id="hud-prize-name" class="font-display font-bold text-sm sm:text-lg text-slate-800 truncate">
+            กิจกรรมสุ่มแจกของรางวัล 🎁
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Machine Status Pill -->
+      <div id="hud-status-badge" class="glass-pill rounded-xl px-3 py-1.5 text-xs font-semibold flex items-center gap-2 w-fit border-sky-300">
+        <span id="hud-status-dot" class="w-2.5 h-2.5 rounded-full bg-pink-400"></span>
+        <span id="hud-status-text" class="text-slate-700">พร้อมหยอดเหรียญสุ่มของรางวัล!</span>
+      </div>
+    </div>
+
+    <!-- Center: Mode Info -->
+    <div id="hud-center-info" class="hidden md:flex flex-col items-center gap-1.5 pointer-events-auto">
+      <div class="glass-panel rounded-2xl px-5 py-2 border-amber-300 flex items-center gap-3">
+        <span id="hud-mode-icon" class="text-xl">🧸</span>
+        <div>
+          <div id="hud-mode-title" class="font-display font-bold text-sm text-pink-600 leading-tight">ตู้คีบกาชาปองของรางวัล 3D</div>
+          <div id="hud-mode-sub" class="text-[11px] text-slate-500">ลูกบอลฟิสิกส์จริง • หมุนดูฉาก Chibi ได้ 360°</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Right: Pool Counter & Stage Quick Tools -->
+    <div class="flex flex-col items-end gap-2 pointer-events-auto">
+      <div class="flex items-center gap-2">
+        <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+          <div class="text-right">
+            <div class="text-[10px] uppercase tracking-widest text-pink-500 font-bold">ของรางวัลในตู้</div>
+            <div class="font-display font-black text-lg sm:text-2xl leading-none text-slate-800">
+              <span id="hud-pool-count" class="text-pink-500">20</span>
+              <span class="text-slate-500 text-xs sm:text-sm font-semibold"> ชิ้น</span>
+            </div>
+          </div>
+          <div class="w-9 h-9 rounded-xl bg-pink-100 border border-pink-300 flex items-center justify-center text-pink-500">
+            <i class="fa-solid fa-box-open"></i>
+          </div>
+        </div>
+
+        <!-- Settings Drawer Toggle -->
+        <button id="btn-open-settings" title="ตั้งค่าตู้เกมและรายการของรางวัล" class="glass-panel hover:bg-pink-50 active:scale-95 transition rounded-2xl w-12 h-12 flex items-center justify-center text-pink-600 text-lg">
+          <i class="fa-solid fa-sliders"></i>
+        </button>
+      </div>
+
+      <!-- Mini Audio / Reset Camera / Fullscreen Controls -->
+      <div class="flex items-center gap-1.5">
+        <button id="btn-reset-cam" title="รีเซ็ตมุมกล้อง" class="glass-pill hover:bg-amber-50 transition rounded-xl px-2.5 py-1.5 text-xs font-semibold text-amber-600 flex items-center gap-1.5">
+          <i class="fa-solid fa-video"></i>
+          <span class="hidden sm:inline">มุมตรง</span>
+        </button>
+        <button id="btn-toggle-sfx" title="เปิด/ปิดเสียงตู้เกม (SFX)" class="glass-pill hover:bg-emerald-50 transition rounded-xl px-2.5 py-1.5 text-xs font-semibold text-emerald-600 flex items-center gap-1.5">
+          <i class="fa-solid fa-volume-high"></i>
+          <span class="hidden sm:inline">SFX</span>
+        </button>
+        <button id="btn-toggle-tts" title="เปิด/ปิดเสียงประกาศของรางวัล (TTS)" class="glass-pill hover:bg-sky-50 transition rounded-xl px-2.5 py-1.5 text-xs font-semibold text-sky-600 flex items-center gap-1.5">
+          <i class="fa-solid fa-microphone-lines"></i>
+          <span class="hidden sm:inline">ประกาศรางวัล</span>
+        </button>
+        <button id="btn-fullscreen" title="ขยายเต็มจอ (Fullscreen)" class="glass-pill hover:bg-pink-50 transition rounded-xl px-2.5 py-1.5 text-xs font-semibold text-slate-600 flex items-center gap-1.5">
+          <i class="fa-solid fa-expand"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== STAGE CONTROLS (Bottom Center) ==================== -->
+  <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2.5 w-[96vw] max-w-2xl pointer-events-none">
+    <!-- Mode Switcher Pills -->
+    <div id="mode-switcher" class="glass-panel rounded-full p-1.5 flex items-center gap-1.5 pointer-events-auto">
+      <button data-mode="gacha" class="mode-btn active-gacha rounded-full px-4 sm:px-5 py-1.5 text-xs sm:text-sm font-bold border border-transparent flex items-center gap-1.5">
+        <span>🧸</span><span>ตู้คีบกาชาปอง 3D</span>
+      </button>
+      <button data-mode="plinko" class="mode-btn rounded-full px-4 sm:px-5 py-1.5 text-xs sm:text-sm font-bold border border-transparent text-slate-600 hover:text-pink-600 flex items-center gap-1.5">
+        <span>🌈</span><span>บอร์ดพลิงโกะ (Plinko)</span>
+      </button>
+    </div>
+
+    <!-- Main Arcade Action Buttons -->
+    <div class="flex flex-wrap items-center justify-center gap-2.5 pointer-events-auto">
+      <!-- Secondary Physics Mix / Shuffle Button -->
+      <button id="btn-mix-action" class="glass-panel hover:bg-sky-50 border-sky-300 text-sky-600 rounded-full px-4 sm:px-5 py-3 font-display font-bold text-sm sm:text-base flex items-center gap-2 transition active:scale-95">
+        <i id="icon-mix-action" class="fa-solid fa-wind"></i>
+        <span id="label-mix-action">เป่าลมคนกาชาปอง</span>
+      </button>
+
+      <!-- Primary Start / Drop Button -->
+      <button id="btn-play-action" class="btn-arcade-play rounded-full px-7 sm:px-10 py-3 sm:py-3.5 font-display font-bold text-lg sm:text-xl text-white tracking-wide flex items-center gap-2.5">
+        <i id="icon-play-action" class="fa-solid fa-hand-back-fist"></i>
+        <span id="label-play-action">หยอดเหรียญ & คีบรางวัล!</span>
+      </button>
+
+      <!-- Reset Button -->
+      <button id="btn-reset-machine" title="รีเซ็ตตู้เกม" class="glass-panel hover:bg-pink-50 text-pink-600 rounded-full w-12 h-12 flex items-center justify-center text-base transition">
+        <i class="fa-solid fa-rotate-right"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== SETTINGS DRAWER (Right Sidebar) ==================== -->
+  <div id="settings-backdrop" class="fixed inset-0 bg-pink-950/30 backdrop-blur-xs z-30 hidden opacity-0 transition-opacity duration-300"></div>
+  <aside id="settings-drawer" class="fixed top-0 right-0 h-full w-full max-w-md bg-white/95 backdrop-blur-xl border-l-2 border-pink-200 z-40 transform translate-x-full transition-transform duration-300 flex flex-col text-slate-800 shadow-2xl">
+    <!-- Drawer Header -->
+    <div class="p-4 sm:p-5 border-b border-pink-100 flex items-center justify-between bg-gradient-to-r from-pink-50 to-amber-50">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-pink-500 text-white flex items-center justify-center shadow-sm">
+          <i class="fa-solid fa-gifts"></i>
+        </div>
+        <div>
+          <h2 class="font-display font-bold text-lg text-slate-800 leading-tight">ตั้งค่าตู้สุ่มของรางวัล</h2>
+          <p class="text-xs text-slate-500">Clean Stage Mode — พับเก็บได้ขณะขึ้นจอ</p>
+        </div>
+      </div>
+      <button id="btn-close-settings" class="w-9 h-9 rounded-xl hover:bg-pink-100 flex items-center justify-center text-slate-500 hover:text-pink-600 transition">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+    </div>
+
+    <!-- Drawer Body -->
+    <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5">
+      <!-- Event Title -->
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">ชื่อกิจกรรม / หัวข้อบนจอ</label>
+        <input id="input-prize-name" type="text" value="กิจกรรมสุ่มแจกของรางวัล 🎁" class="w-full rounded-xl bg-pink-50/70 border border-pink-200 px-3.5 py-2.5 text-sm text-slate-800 focus:outline-none focus:border-pink-400 transition" />
+      </div>
+
+      <!-- Auto-Remove Toggle -->
+      <label class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-amber-50/70 border border-amber-200 cursor-pointer">
+        <div>
+          <div class="text-sm font-bold text-slate-800">ตัดของรางวัลที่ออกแล้วออกอัตโนมัติ</div>
+          <div class="text-xs text-slate-500">นำรางวัลที่แจกไปแล้วออกจากตู้ในรอบถัดไป</div>
+        </div>
+        <input id="toggle-auto-remove" type="checkbox" checked class="w-5 h-5 accent-pink-500 rounded cursor-pointer" />
+      </label>
+
+      <!-- Plinko Ball Count -->
+      <div>
+        <label class="block text-xs font-bold text-slate-600 mb-1.5 uppercase tracking-wider">จำนวนลูกบอลพลิงโกะต่อรอบ (โหมด Plinko)</label>
+        <select id="select-plinko-balls" class="w-full rounded-xl bg-sky-50/70 border border-sky-200 px-3 py-2.5 text-sm text-slate-800 focus:outline-none focus:border-sky-400">
+          <option value="1" selected>1 ลูก (สุ่มรับ 1 รางวัล)</option>
+          <option value="2">2 ลูกพร้อมกัน (ลุ้น 2 รางวัล)</option>
+          <option value="3">3 ลูกพร้อมกัน (ลุ้น 3 รางวัล)</option>
+        </select>
+      </div>
+
+      <!-- Thai TTS Voice Settings Section -->
+      <div class="p-4 rounded-2xl bg-sky-50/80 border border-sky-200 space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-base">🔊</span>
+            <span class="text-sm font-display font-bold text-sky-700">เสียงประกาศของรางวัลภาษาไทย</span>
+          </div>
+          <input id="toggle-tts-drawer" type="checkbox" checked class="w-5 h-5 accent-sky-500 rounded cursor-pointer" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1 uppercase tracking-wider">ระบบเสียงประกาศ</label>
+          <select id="select-tts-engine" class="w-full rounded-xl bg-white border border-sky-200 px-3 py-2 text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-sky-400">
+            <option value="auto" selected>อัตโนมัติ (เสียงในเครื่อง + สำรองออนไลน์)</option>
+            <option value="online">เสียงภาษาไทยออนไลน์ (แนะนำหากเครื่องไม่มีเสียงไทย)</option>
+            <option value="browser">เสียงภาษาไทยในเครื่อง (Web Speech API)</option>
+          </select>
+          <div id="tts-status-text" class="text-[11px] text-sky-600 mt-1">กำลังตรวจสอบเสียงภาษาไทย...</div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1 uppercase tracking-wider">เลือกเสียงภาษาไทยในเครื่อง</label>
+          <select id="select-tts-voice" class="w-full rounded-xl bg-white border border-sky-200 px-3 py-2 text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-sky-400">
+            <option value="">กำลังค้นหาเสียงภาษาไทย (th-TH)...</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-600 mb-1">
+              <span>ความเร็วพูด</span>
+              <span id="label-tts-rate" class="text-sky-600 font-bold">0.95x</span>
+            </div>
+            <input id="range-tts-rate" type="range" min="0.7" max="1.3" step="0.05" value="0.95" class="w-full accent-sky-500 cursor-pointer" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-600 mb-1">
+              <span>โทนเสียง (Pitch)</span>
+              <span id="label-tts-pitch" class="text-sky-600 font-bold">1.05</span>
+            </div>
+            <input id="range-tts-pitch" type="range" min="0.7" max="1.3" step="0.05" value="1.05" class="w-full accent-sky-500 cursor-pointer" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-bold text-slate-600 mb-1 uppercase tracking-wider">คำนำหน้าประกาศ</label>
+          <input id="input-tts-prefix" type="text" value="ขอแสดงความยินดีด้วยครับ คุณได้รับของรางวัล ได้แก่" class="w-full rounded-xl bg-white border border-sky-200 px-3 py-2 text-xs sm:text-sm text-slate-800 focus:outline-none focus:border-sky-400" />
+        </div>
+
+        <button id="btn-test-tts" type="button" class="w-full py-2 rounded-xl bg-sky-500 hover:bg-sky-600 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition shadow-sm">
+          <i class="fa-solid fa-volume-high"></i>
+          <span>🔊 ทดสอบเสียงประกาศรางวัล</span>
+        </button>
+      </div>
+
+      <!-- Prize List Management -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <label class="text-xs font-bold text-slate-600 uppercase tracking-wider">
+            รายการของรางวัลในตู้ (<span id="settings-name-count" class="text-pink-500">20</span> ชิ้น)
+          </label>
+          <div class="flex items-center gap-1.5">
+            <label for="file-import" class="cursor-pointer text-xs bg-sky-100 hover:bg-sky-200 border border-sky-300 text-sky-700 px-2.5 py-1 rounded-lg transition flex items-center gap-1 font-medium">
+              <i class="fa-solid fa-file-import"></i> นำเข้า .txt/.csv
+            </label>
+            <input id="file-import" type="file" accept=".txt,.csv" class="hidden" />
+            <button id="btn-reset-names" class="text-xs bg-pink-100 hover:bg-pink-200 text-pink-700 px-2.5 py-1 rounded-lg transition font-medium">
+              ค่าเริ่มต้น
+            </button>
+          </div>
+        </div>
+        <textarea id="textarea-names" rows="8" class="w-full rounded-xl bg-pink-50/50 border border-pink-200 p-3 text-sm text-slate-800 leading-relaxed focus:outline-none focus:border-pink-400 transition" placeholder="ใส่ชื่อของรางวัลบรรทัดละ 1 รายการ..."></textarea>
+        <p class="text-[11px] text-slate-500 mt-1">ใส่ 1 ของรางวัลต่อ 1 บรรทัด หรือคั่นด้วยเครื่องหมายจุลภาค (,)</p>
+      </div>
+
+      <!-- History Button -->
+      <button id="btn-open-history-drawer" class="w-full py-2.5 rounded-xl bg-amber-100 hover:bg-amber-200 border border-amber-300 text-amber-800 font-bold text-sm flex items-center justify-center gap-2 transition">
+        <i class="fa-solid fa-clock-rotate-left"></i>
+        <span>ดูประวัติของรางวัลที่ออกแล้ว (<span id="history-count-badge">0</span>)</span>
+      </button>
+    </div>
+
+    <!-- Drawer Footer -->
+    <div class="p-4 border-t border-pink-100 bg-pink-50/50">
+      <button id="btn-apply-settings" class="w-full py-3 rounded-xl bg-gradient-to-r from-pink-500 via-rose-400 to-amber-400 hover:opacity-95 text-white font-display font-bold text-base shadow-lg transition">
+        <i class="fa-solid fa-check mr-1.5"></i> บันทึกและเติมของรางวัลใหม่
+      </button>
+    </div>
+  </aside>
+
+  <!-- ==================== PRIZE ANNOUNCEMENT MODAL ==================== -->
+  <div id="winner-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-pink-950/40 backdrop-blur-md">
+    <div class="winner-card-anim bg-white/95 rounded-3xl max-w-2xl w-full p-6 sm:p-8 text-center border-4 border-pink-300 shadow-[0_20px_60px_rgba(244,114,182,0.45)] relative overflow-hidden">
+      <div class="absolute top-0 left-0 right-0 h-2 bg-gradient-to-r from-pink-400 via-amber-300 to-sky-400"></div>
+
+      <div class="inline-flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-pink-400 via-rose-400 to-amber-300 text-white text-3xl sm:text-4xl shadow-lg mb-3 animate-bounce">
+        <i class="fa-solid fa-gift"></i>
+      </div>
+
+      <div class="text-xs sm:text-sm font-bold uppercase tracking-widest text-pink-500 mb-1">
+        ✨ JACKPOT! ยินดีด้วย คุณได้รับของรางวัล! ✨
+      </div>
+      <div id="modal-prize-label" class="text-sm sm:text-base text-slate-500 mb-4 font-medium">
+        กิจกรรมสุ่มแจกของรางวัล 🎁
+      </div>
+
+      <!-- Prizes Display -->
+      <div id="modal-winners-list" class="flex flex-wrap items-center justify-center gap-3 my-4 max-h-56 overflow-y-auto px-2">
+        <!-- Prize badges injected here -->
+      </div>
+
+      <!-- Thai Voice & Applause Controls -->
+      <div class="flex flex-wrap items-center justify-center gap-2 mb-4">
+        <button id="btn-replay-tts" type="button" class="bg-sky-50 hover:bg-sky-100 border-2 border-sky-300 text-sky-700 rounded-full px-4 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-volume-high"></i>
+          <span>🔊 ประกาศรางวัลซ้ำ</span>
+        </button>
+        <button id="btn-play-applause" type="button" class="bg-amber-50 hover:bg-amber-100 border-2 border-amber-300 text-amber-700 rounded-full px-4 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-hands-clapping"></i>
+          <span>👏 ปรบมือ</span>
+        </button>
+        <button id="btn-stop-tts" type="button" class="bg-slate-100 hover:bg-slate-200 border-2 border-slate-300 text-slate-600 rounded-full px-4 py-2 text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-volume-xmark"></i>
+          <span>🔇 หยุดเสียง</span>
+        </button>
+      </div>
+
+      <!-- Modal Action Buttons -->
+      <div class="flex flex-wrap items-center justify-center gap-2.5 mt-2">
+        <button id="btn-next-round" type="button" class="btn-arcade-play rounded-full px-6 py-3 font-display font-bold text-base sm:text-lg text-white flex items-center gap-2">
+          <i class="fa-solid fa-coins"></i>
+          <span>สุ่มรางวัลรอบถัดไป</span>
+        </button>
+        <button id="btn-reroll-absent" type="button" class="bg-rose-50 hover:bg-rose-100 border-2 border-rose-300 text-rose-600 rounded-full px-5 py-3 font-display font-bold text-sm sm:text-base flex items-center gap-2 transition">
+          <i class="fa-solid fa-arrows-rotate"></i>
+          <span>สุ่มรางวัลใหม่</span>
+        </button>
+        <button id="btn-view-history-modal" type="button" class="bg-purple-50 hover:bg-purple-100 border-2 border-purple-200 text-purple-700 rounded-full px-5 py-3 font-display font-semibold text-sm sm:text-base flex items-center gap-2 transition">
+          <i class="fa-solid fa-clock-rotate-left"></i>
+          <span>ประวัติรางวัล</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== PRIZE HISTORY MODAL ==================== -->
+  <div id="history-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-pink-950/40 backdrop-blur-md">
+    <div class="bg-white/95 rounded-3xl max-w-lg w-full p-6 border-4 border-pink-200 flex flex-col max-h-[82vh] shadow-2xl text-slate-800">
+      <div class="flex items-center justify-between pb-4 border-b border-pink-100">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-gifts text-pink-500 text-xl"></i>
+          <h3 class="font-display font-bold text-xl text-slate-800">ประวัติของรางวัลที่ออกแล้ว</h3>
+        </div>
+        <button id="btn-close-history" class="w-9 h-9 rounded-xl hover:bg-pink-100 flex items-center justify-center text-slate-500">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div id="history-list-container" class="flex-1 overflow-y-auto py-4 space-y-2.5">
+        <div class="text-center text-slate-400 py-8 text-sm">ยังไม่มีประวัติของรางวัลที่ออกในเซสชันนี้</div>
+      </div>
+
+      <div class="pt-4 border-t border-pink-100 flex items-center justify-between gap-2">
+        <button id="btn-copy-history" class="flex-1 py-2.5 rounded-xl bg-sky-100 hover:bg-sky-200 border border-sky-300 text-sky-700 font-bold text-sm flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-copy"></i> คัดลอกประวัติรางวัล
+        </button>
+        <button id="btn-clear-history" class="py-2.5 px-4 rounded-xl bg-rose-100 hover:bg-rose-200 border border-rose-300 text-rose-600 font-bold text-sm transition">
+          ล้างประวัติ
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-[60] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Hidden Audio Element for Online Thai TTS Fallback -->
+  <audio id="tts-audio-player" referrerpolicy="no-referrer" preload="auto" class="hidden"></audio>
+
+  <script>
+    /*************************************************************************
+     * 1. DEFAULT PRIZE DATA & GLOBAL STATE
+     *************************************************************************/
+    const DEFAULT_NAMES = [
+      'ตุ๊กตาหมี Chibi 🧸', 'บัตรกำนัล 500฿ 🎟️', 'หูฟังไร้สาย 🎧', 'แก้วเก็บความเย็น 🥤', 'พัดลมพกพา 🌀',
+      'พาวเวอร์แบงค์ 🔋', 'ลำโพงบลูทูธ 🔊', 'คูปองกาแฟ ☕', 'หมอนผ้าห่มนุ่มนิ่ม 🛏️', 'กระเป๋าผ้าสุดคิ้วท์ 👜',
+      'ตุ๊กตาแมวกวัก 🐱', 'โคมไฟตั้งโต๊ะ 💡', 'สมุดโน้ตการ์ตูน 📓', 'ร่มพับพาสเทล ☂️', 'พวงกุญแจกาชา 🔑',
+      'ขนมกล่องใหญ่ 🍪', 'บัตรดูหนัง 2 ใบ 🎬', 'คีย์บอร์ดเกมมิ่ง ⌨️', 'สมาร์ทวอทช์ ⌚', 'รางวัลใหญ่สุดพิเศษ 👑'
+    ];
+
+    const CAPSULE_COLORS = [
+      0xf472b6, 0x38bdf8, 0xfbbf24, 0x34d399, 0xc084fc,
+      0xfb923c, 0xfb7185, 0x2dd4bf, 0x818cf8, 0xa3e635
+    ];
+
+    const state = {
+      mode: 'gacha', // 'gacha' | 'plinko'
+      busy: false,
+      names: [...DEFAULT_NAMES], // Prize items pool
+      prizeName: 'กิจกรรมสุ่มแจกของรางวัล 🎁',
+      plinkoBallCount: 1,
+      autoRemoveWinners: true,
+      sfxEnabled: true,
+      ttsEnabled: true,
+      ttsEngine: 'auto',
+      ttsVoiceURI: '',
+      ttsRate: 0.95,
+      ttsPitch: 1.05,
+      ttsPrefix: 'ขอแสดงความยินดีด้วยครับ คุณได้รับของรางวัล ได้แก่',
+      history: [],
+      roundNumber: 0,
+      lastWinners: [],
+      cameraShake: 0
+    };
+
+    /*************************************************************************
+     * 2. WEB AUDIO API SYNTHESIZER (Arcade SFX + Peg Chimes + Applause)
+     *************************************************************************/
+    class ArcadeSFX {
+      constructor() {
+        this.ctx = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playClick() {
+        if (!state.sfxEnabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(560, now);
+        osc.frequency.exponentialRampToValueAtTime(920, now + 0.055);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.065);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.07);
+      }
+
+      playCoinInsert() {
+        if (!state.sfxEnabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        [987.77, 1318.51].forEach((freq, i) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'square';
+          const t = now + i * 0.09;
+          osc.frequency.setValueAtTime(freq, t);
+          gain.gain.setValueAtTime(0.001, t);
+          gain.gain.linearRampToValueAtTime(0.09, t + 0.01);
+          gain.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(t);
+          osc.stop(t + 0.26);
+        });
+      }
+
+      playAirMix() {
+        if (!state.sfxEnabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const len = Math.floor(this.ctx.sampleRate * 0.55);
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) data[i] = Math.random() * 2 - 1;
+        const src = this.ctx.createBufferSource();
+        src.buffer = buf;
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(420, now);
+        filter.frequency.exponentialRampToValueAtTime(1500, now + 0.25);
+        filter.frequency.exponentialRampToValueAtTime(380, now + 0.55);
+        filter.Q.setValueAtTime(2.0, now);
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.16, now + 0.08);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+        src.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        src.start(now);
+      }
+
+      playClawServo(duration = 0.45, pitch = 220) {
+        if (!state.sfxEnabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(pitch, now);
+        osc.frequency.linearRampToValueAtTime(pitch * 1.15, now + duration);
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(700, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.055, now + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + duration + 0.02);
+      }
+
+      playCapsulePop() {
+        if (!state.sfxEnabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(280, now);
+        osc.frequency.exponentialRampToValueAtTime(1120, now + 0.12);
+        gain.gain.setValueAtTime(0.22, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      }
+
+      playPegHit(rowProgress = 0.5) {
+        if (!state.sfxEnabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        // Pentatonic scale ascending as ball drops closer to slots!
+        const scale = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5, 1174.66, 1318.51];
+        const idx = Math.min(scale.length - 1, Math.max(0, Math.floor(rowProgress * scale.length)));
+        const freq = scale[idx] * (0.98 + Math.random() * 0.04);
+
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.11, now + 0.008);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.16);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.18);
+      }
+
+      playFanfare() {
+        if (!state.sfxEnabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.5, 1318.51];
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          const start = now + idx * 0.095;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(0.16, start + 0.025);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.65);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.68);
+        });
+      }
+
+      playApplause(duration = 3.2) {
+        if (!state.sfxEnabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const sampleRate = this.ctx.sampleRate;
+
+        const masterGain = this.ctx.createGain();
+        masterGain.gain.setValueAtTime(0.001, now);
+        masterGain.gain.linearRampToValueAtTime(0.65, now + 0.25);
+        masterGain.gain.setValueAtTime(0.6, now + Math.max(0.4, duration - 1.0));
+        masterGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        masterGain.connect(this.ctx.destination);
+
+        const clapLen = Math.floor(sampleRate * 0.09);
+        const clapBuffer = this.ctx.createBuffer(1, clapLen, sampleRate);
+        const clapData = clapBuffer.getChannelData(0);
+        for (let i = 0; i < clapLen; i++) {
+          clapData[i] = (Math.random() * 2 - 1) * Math.exp(-i / (clapLen * 0.28));
+        }
+
+        for (let i = 0; i < 80; i++) {
+          const startTime = now + Math.random() * (duration - 0.35);
+          const src = this.ctx.createBufferSource();
+          src.buffer = clapBuffer;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(900 + Math.random() * 1600, startTime);
+          filter.Q.setValueAtTime(1.3 + Math.random() * 2.2, startTime);
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.001, startTime);
+          gain.gain.linearRampToValueAtTime(0.14 + Math.random() * 0.22, startTime + 0.006);
+          gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.06 + Math.random() * 0.025);
+
+          src.connect(filter);
+          filter.connect(gain);
+
+          if (typeof this.ctx.createStereoPanner === 'function') {
+            const panner = this.ctx.createStereoPanner();
+            panner.pan.setValueAtTime((Math.random() * 2 - 1) * 0.85, startTime);
+            gain.connect(panner);
+            panner.connect(masterGain);
+          } else {
+            gain.connect(masterGain);
+          }
+
+          src.start(startTime);
+          src.stop(startTime + 0.09);
+        }
+
+        const cheerLen = Math.floor(sampleRate * duration);
+        const cheerBuffer = this.ctx.createBuffer(1, cheerLen, sampleRate);
+        const cheerData = cheerBuffer.getChannelData(0);
+        for (let i = 0; i < cheerLen; i++) cheerData[i] = Math.random() * 2 - 1;
+        const cheerSrc = this.ctx.createBufferSource();
+        cheerSrc.buffer = cheerBuffer;
+
+        const cheerFilter = this.ctx.createBiquadFilter();
+        cheerFilter.type = 'bandpass';
+        cheerFilter.frequency.setValueAtTime(780, now);
+        cheerFilter.frequency.linearRampToValueAtTime(1150, now + duration * 0.35);
+        cheerFilter.frequency.linearRampToValueAtTime(680, now + duration);
+        cheerFilter.Q.setValueAtTime(1.5, now);
+
+        const cheerGain = this.ctx.createGain();
+        cheerGain.gain.setValueAtTime(0.001, now);
+        cheerGain.gain.linearRampToValueAtTime(0.11, now + 0.45);
+        cheerGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        cheerSrc.connect(cheerFilter);
+        cheerFilter.connect(cheerGain);
+        cheerGain.connect(masterGain);
+        cheerSrc.start(now);
+        cheerSrc.stop(now + duration);
+      }
+    }
+
+    const sfx = new ArcadeSFX();
+
+    /*************************************************************************
+     * 3. THAI TTS VOICE ENGINE (Web Speech API + Online Fallback)
+     *************************************************************************/
+    let availableThaiVoices = [];
+    let speechUnlocked = false;
+    let currentUtterance = null;
+    let ttsSpeakTimer = null;
+    let ttsWatchdogTimer = null;
+    let ttsAudioQueueId = 0;
+
+    function escapeHTML(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function updateTtsStatusUI(msg) {
+      const el = document.getElementById('tts-status-text');
+      if (el) el.textContent = msg;
+    }
+
+    function getVoicePriority(voice) {
+      const name = (voice.name || '').toLowerCase();
+      if (name.includes('google') && (name.includes('ไทย') || name.includes('thai'))) return 1;
+      if (name.includes('premwadee')) return 2;
+      if (name.includes('niwat')) return 3;
+      if (name.includes('kanya')) return 4;
+      if ((voice.lang || '').toLowerCase() === 'th-th') return 5;
+      if ((voice.lang || '').toLowerCase().startsWith('th')) return 6;
+      return 99;
+    }
+
+    function loadThaiVoices() {
+      const selectEl = document.getElementById('select-tts-voice');
+      if (!('speechSynthesis' in window)) {
+        if (selectEl) selectEl.innerHTML = '<option value="">ใช้เสียงภาษาไทยออนไลน์อัตโนมัติ</option>';
+        updateTtsStatusUI('โหมดสำรอง: ใช้เสียงภาษาไทยออนไลน์อัตโนมัติ');
+        return;
+      }
+
+      const allVoices = window.speechSynthesis.getVoices() || [];
+      const thaiVoices = allVoices
+        .filter(v => (v.lang || '').toLowerCase().startsWith('th') || (v.name || '').toLowerCase().includes('thai') || (v.name || '').includes('ไทย'))
+        .sort((a, b) => getVoicePriority(a) - getVoicePriority(b));
+
+      availableThaiVoices = thaiVoices;
+      if (!selectEl) return;
+
+      if (thaiVoices.length === 0) {
+        selectEl.innerHTML = '<option value="">ไม่พบเสียงไทยในเครื่อง (ใช้เสียงออนไลน์อัตโนมัติ)</option>';
+        updateTtsStatusUI('ไม่พบแพ็กเสียงไทยในเครื่อง — พร้อมสลับเป็นเสียงออนไลน์อัตโนมัติ');
+        return;
+      }
+
+      selectEl.innerHTML = thaiVoices.map((v, idx) => {
+        const tag = idx === 0 ? ' ⭐ แนะนำ' : '';
+        return `<option value="${escapeHTML(v.voiceURI)}">${escapeHTML(v.name)} (${escapeHTML(v.lang)})${tag}</option>`;
+      }).join('');
+
+      if (!state.ttsVoiceURI || !thaiVoices.some(v => v.voiceURI === state.ttsVoiceURI)) {
+        state.ttsVoiceURI = thaiVoices[0].voiceURI;
+      }
+      selectEl.value = state.ttsVoiceURI;
+      updateTtsStatusUI(`พบเสียงภาษาไทยในเครื่อง ${thaiVoices.length} เสียง พร้อมใช้งาน`);
+    }
+
+    if ('speechSynthesis' in window) {
+      loadThaiVoices();
+      window.speechSynthesis.onvoiceschanged = loadThaiVoices;
+      setTimeout(loadThaiVoices, 350);
+      setTimeout(loadThaiVoices, 1200);
+    } else {
+      updateTtsStatusUI('ใช้ระบบเสียงภาษาไทยออนไลน์');
+    }
+
+    function warmUpSpeech() {
+      if (speechUnlocked) return;
+      speechUnlocked = true;
+      try {
+        if ('speechSynthesis' in window) window.speechSynthesis.resume();
+        const audioEl = document.getElementById('tts-audio-player');
+        if (audioEl) audioEl.volume = 1.0;
+      } catch (e) {}
+    }
+
+    function stripEmojis(text) {
+      return String(text || '')
+        .replace(/([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF])/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function normalizeThaiTitles(name) {
+      let clean = stripEmojis(name);
+      const replacements = [
+        [/^น\.ส\.\s*/g, 'นางสาว '],
+        [/^ด\.ช\.\s*/g, 'เด็กชาย '],
+        [/^ด\.ญ\.\s*/g, 'เด็กหญิง '],
+        [/^ผอ\.\s*/g, 'ผู้อำนวยการ '],
+        [/^ดร\.\s*/g, 'ดอกเตอร์ '],
+        [/^อ\.\s*/g, 'อาจารย์ ']
+      ];
+      replacements.forEach(([p, f]) => { clean = clean.replace(p, f); });
+      return clean.trim();
+    }
+
+    function stopThaiSpeech() {
+      ttsAudioQueueId++;
+      if (ttsSpeakTimer) { clearTimeout(ttsSpeakTimer); ttsSpeakTimer = null; }
+      if (ttsWatchdogTimer) { clearTimeout(ttsWatchdogTimer); ttsWatchdogTimer = null; }
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+      currentUtterance = null;
+      const audioEl = document.getElementById('tts-audio-player');
+      if (audioEl) {
+        try {
+          audioEl.pause();
+          audioEl.currentTime = 0;
+          audioEl.onended = null;
+          audioEl.onerror = null;
+        } catch (e) {}
+      }
+    }
+
+    function splitThaiChunks(text, maxLen = 150) {
+      const words = text.split(/\s+/);
+      const chunks = [];
+      let current = '';
+      for (const word of words) {
+        if ((current + ' ' + word).trim().length <= maxLen) {
+          current = (current + ' ' + word).trim();
+        } else {
+          if (current) chunks.push(current);
+          current = word;
+        }
+      }
+      if (current) chunks.push(current);
+      return chunks;
+    }
+
+    function speakThaiOnline(cleanText, onComplete) {
+      const audioEl = document.getElementById('tts-audio-player');
+      if (!audioEl) return;
+      const myQueueId = ++ttsAudioQueueId;
+      const chunks = splitThaiChunks(cleanText, 150);
+      let idx = 0;
+
+      updateTtsStatusUI('🔊 กำลังประกาศด้วยเสียงภาษาไทยออนไลน์...');
+
+      const playNext = () => {
+        if (myQueueId !== ttsAudioQueueId) return;
+        if (idx >= chunks.length) {
+          updateTtsStatusUI('พร้อมใช้งาน (เสียงภาษาไทยออนไลน์)');
+          if (typeof onComplete === 'function') onComplete();
+          return;
+        }
+        const q = encodeURIComponent(chunks[idx++]);
+        audioEl.src = `https://translate.google.com/translate_tts?ie=UTF-8&tl=th&client=tw-ob&q=${q}`;
+        audioEl.playbackRate = Math.max(0.75, Math.min(1.25, state.ttsRate));
+        audioEl.onended = playNext;
+        audioEl.onerror = () => {
+          if (myQueueId !== ttsAudioQueueId) return;
+          updateTtsStatusUI('ไม่สามารถโหลดเสียงออนไลน์ได้ ลองกดปุ่มประกาศชื่อซ้ำ');
+        };
+        const p = audioEl.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            if (myQueueId !== ttsAudioQueueId) return;
+            showToast('กรุณากดปุ่ม "🔊 ประกาศชื่อซ้ำ" เพื่อฟังเสียง', 'warning');
+          });
+        }
+      };
+      playNext();
+    }
+
+    function speakThaiBrowser(cleanText, allowFallback, onComplete) {
+      if (!('speechSynthesis' in window)) {
+        if (allowFallback) speakThaiOnline(cleanText, onComplete);
+        return;
+      }
+      const myQueueId = ++ttsAudioQueueId;
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+
+      ttsSpeakTimer = setTimeout(() => {
+        if (myQueueId !== ttsAudioQueueId) return;
+        const utter = new SpeechSynthesisUtterance(cleanText);
+        utter.lang = 'th-TH';
+        utter.rate = state.ttsRate;
+        utter.pitch = state.ttsPitch;
+        utter.volume = 1.0;
+
+        if (state.ttsVoiceURI && availableThaiVoices.length > 0) {
+          const matched = availableThaiVoices.find(v => v.voiceURI === state.ttsVoiceURI);
+          if (matched) utter.voice = matched;
+        } else if (availableThaiVoices.length > 0) {
+          utter.voice = availableThaiVoices[0];
+        }
+
+        let started = false;
+        let finished = false;
+        currentUtterance = utter;
+
+        utter.onstart = () => {
+          started = true;
+          if (ttsWatchdogTimer) { clearTimeout(ttsWatchdogTimer); ttsWatchdogTimer = null; }
+          updateTtsStatusUI('🔊 กำลังประกาศด้วยเสียงภาษาไทยในเครื่อง...');
+        };
+        utter.onend = () => {
+          currentUtterance = null;
+          updateTtsStatusUI(`พร้อมใช้งาน (พบ ${availableThaiVoices.length} เสียงไทยในเครื่อง)`);
+          if (!finished && myQueueId === ttsAudioQueueId) {
+            finished = true;
+            if (typeof onComplete === 'function') onComplete();
+          }
+        };
+        utter.onerror = () => {
+          currentUtterance = null;
+          if (ttsWatchdogTimer) { clearTimeout(ttsWatchdogTimer); ttsWatchdogTimer = null; }
+          if (allowFallback && myQueueId === ttsAudioQueueId) speakThaiOnline(cleanText, onComplete);
+        };
+
+        try {
+          window.speechSynthesis.resume();
+          window.speechSynthesis.speak(utter);
+        } catch (err) {
+          if (allowFallback) speakThaiOnline(cleanText, onComplete);
+          return;
+        }
+
+        if (allowFallback) {
+          ttsWatchdogTimer = setTimeout(() => {
+            if (!started && myQueueId === ttsAudioQueueId) {
+              try { window.speechSynthesis.cancel(); } catch (e) {}
+              speakThaiOnline(cleanText, onComplete);
+            }
+          }, 1100);
+        }
+      }, 90);
+    }
+
+    function speakThaiText(text, onComplete) {
+      stopThaiSpeech();
+      const cleanText = stripEmojis(text);
+      if (!cleanText) return;
+      if (state.ttsEngine === 'online') {
+        speakThaiOnline(cleanText, onComplete);
+      } else if (state.ttsEngine === 'browser') {
+        speakThaiBrowser(cleanText, false, onComplete);
+      } else {
+        if (availableThaiVoices.length === 0) speakThaiOnline(cleanText, onComplete);
+        else speakThaiBrowser(cleanText, true, onComplete);
+      }
+    }
+
+    function announceWinnersThai(winnerNames) {
+      if (!state.ttsEnabled || !winnerNames || winnerNames.length === 0) return;
+      const prefix = stripEmojis(state.ttsPrefix || 'ขอแสดงความยินดีด้วยครับ คุณได้รับของรางวัล ได้แก่');
+      const formattedPrizes = winnerNames.map(n => normalizeThaiTitles(n));
+      let joined = formattedPrizes.length === 1
+        ? formattedPrizes[0]
+        : `${formattedPrizes.slice(0, -1).join(', ')} และ ${formattedPrizes[formattedPrizes.length - 1]}`;
+      speakThaiText(`${prefix} ${joined} ขอเสียงปรบมือด้วยครับ`, () => {
+        sfx.playApplause(3.4);
+        launchConfetti();
+      });
+    }
+
+    /*************************************************************************
+     * 4. UI HELPERS
+     *************************************************************************/
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const colors = {
+        info: 'border-sky-300 text-sky-700',
+        success: 'border-emerald-300 text-emerald-700',
+        warning: 'border-amber-300 text-amber-700',
+        error: 'border-rose-300 text-rose-700'
+      };
+      const toast = document.createElement('div');
+      toast.className = `glass-panel rounded-full px-4 py-2 text-xs sm:text-sm font-bold shadow-lg transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 2600);
+    }
+
+    function setMachineStatus(text, color = 'cyan', pulse = false) {
+      const txtEl = document.getElementById('hud-status-text');
+      const dotEl = document.getElementById('hud-status-dot');
+      if (txtEl) txtEl.textContent = text;
+      if (dotEl) {
+        const bgMap = { cyan: 'bg-sky-400', pink: 'bg-pink-400', amber: 'bg-amber-400', emerald: 'bg-emerald-400' };
+        dotEl.className = `w-2.5 h-2.5 rounded-full ${bgMap[color] || 'bg-pink-400'} ${pulse ? 'animate-ping' : ''}`;
+      }
+    }
+
+    function updateModeHUD() {
+      const iconEl = document.getElementById('hud-mode-icon');
+      const titleEl = document.getElementById('hud-mode-title');
+      const subEl = document.getElementById('hud-mode-sub');
+      const playLabel = document.getElementById('label-play-action');
+      const playIcon = document.getElementById('icon-play-action');
+      const mixLabel = document.getElementById('label-mix-action');
+      const mixIcon = document.getElementById('icon-mix-action');
+      const poolEl = document.getElementById('hud-pool-count');
+
+      if (poolEl) poolEl.textContent = state.names.length;
+
+      if (state.mode === 'gacha') {
+        if (iconEl) iconEl.textContent = '🧸';
+        if (titleEl) titleEl.textContent = 'ตู้คีบกาชาปองของรางวัล 3D';
+        if (subEl) subEl.textContent = 'ลูกบอลฟิสิกส์กลิ้งชนกัน • แขนกลคีบแตกเฉลยรางวัล';
+        if (playLabel) playLabel.textContent = 'หยอดเหรียญ & คีบรางวัล!';
+        if (playIcon) playIcon.className = 'fa-solid fa-hand-back-fist';
+        if (mixLabel) mixLabel.textContent = 'เป่าลมคนกาชาปอง';
+        if (mixIcon) mixIcon.className = 'fa-solid fa-wind';
+      } else {
+        if (iconEl) iconEl.textContent = '🌈';
+        if (titleEl) titleEl.textContent = 'บอร์ดพลิงโกะสุ่มรางวัล (Plinko 3D)';
+        if (subEl) subEl.textContent = 'ปล่อยลูกบอลกระเด้งผ่านหมุดลูกกวาดลงช่องของรางวัล';
+        if (playLabel) playLabel.textContent = 'ปล่อยลูกบอลสุ่มรางวัล!';
+        if (playIcon) playIcon.className = 'fa-solid fa-circle-down';
+        if (mixLabel) mixLabel.textContent = 'สลับช่องของรางวัล';
+        if (mixIcon) mixIcon.className = 'fa-solid fa-shuffle';
+      }
+    }
+
+    /*************************************************************************
+     * 5. THREE.JS BRIGHT PASTEL CHIBI ARCADE SCENE SETUP
+     *************************************************************************/
+    let scene, camera, renderer;
+    let roomGroup, machineGroup, fxGroup;
+    let clock = new THREE.Clock();
+    const chibiProps = { mascots: [], clouds: [], stars: [] };
+
+    // Camera orbit parameters
+    const camOrbit = {
+      theta: 0.0,
+      phi: 1.32,
+      radius: 25,
+      targetTheta: 0.0,
+      targetPhi: 1.32,
+      targetRadius: 25,
+      targetLookAt: new THREE.Vector3(0, 0.8, 0),
+      currentLookAt: new THREE.Vector3(0, 0.8, 0),
+      isDragging: false,
+      lastX: 0,
+      lastY: 0
+    };
+
+    function resetCameraView() {
+      camOrbit.targetTheta = 0.0;
+      camOrbit.targetPhi = state.mode === 'gacha' ? 1.28 : 1.42;
+      camOrbit.targetRadius = state.mode === 'gacha' ? 24.5 : 27.5;
+      camOrbit.targetLookAt.set(0, state.mode === 'gacha' ? 0.6 : 0.2, 0);
+    }
+
+    function createCanvasBanner(text, bg = '#fff1f2', border = '#f472b6', textColor = '#db2777') {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 512, 128);
+      ctx.strokeStyle = border;
+      ctx.lineWidth = 12;
+      ctx.strokeRect(8, 8, 496, 112);
+      ctx.font = '900 46px Kanit, Prompt, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.shadowColor = 'rgba(244, 114, 182, 0.35)';
+      ctx.shadowBlur = 10;
+      ctx.fillStyle = textColor;
+      ctx.fillText(text, 256, 66);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    function createCapsuleLabelTexture(name, topColorHex) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+
+      const hexStr = '#' + topColorHex.toString(16).padStart(6, '0');
+      // Pastel colored top dome + creamy white bottom dome
+      ctx.fillStyle = hexStr;
+      ctx.fillRect(0, 0, 256, 64);
+      ctx.fillStyle = '#fffbeb';
+      ctx.fillRect(0, 64, 256, 64);
+
+      // Cute pastel seam band
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 59, 256, 10);
+
+      // Crisp cute prize badge on capsule
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.94)';
+      ctx.fillRect(10, 34, 236, 60);
+      ctx.strokeStyle = hexStr;
+      ctx.lineWidth = 5;
+      ctx.strokeRect(10, 34, 236, 60);
+
+      ctx.font = 'bold 24px Prompt, Kanit, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#1e293b';
+      const txt = name.length > 12 ? name.slice(0, 11) + '…' : name;
+      ctx.fillText(txt, 128, 65);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    function createFloatingTag(name, scale = 1.0) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 300;
+      canvas.height = 74;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.95)';
+      ctx.strokeStyle = '#f472b6';
+      ctx.lineWidth = 5;
+      ctx.beginPath();
+      ctx.roundRect ? ctx.roundRect(6, 6, 288, 62, 22) : ctx.rect(6, 6, 288, 62);
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = 'bold 24px Prompt, Kanit, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#1e293b';
+      const txt = name.length > 13 ? name.slice(0, 12) + '…' : name;
+      ctx.fillText(txt, 150, 38);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.minFilter = THREE.LinearFilter;
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+      sprite.scale.set(2.55 * scale, 0.64 * scale, 1);
+      sprite.renderOrder = 15;
+      return sprite;
+    }
+
+    // Cute 3D Chibi Mascot Builder (Bear or Bunny cheering beside the machine!)
+    function createChibiMascot(type = 'bear') {
+      const g = new THREE.Group();
+      const bodyColor = type === 'bear' ? 0xfbbf24 : 0xf9a8d4;
+      const bellyColor = 0xfffbeb;
+      const bodyMat = new THREE.MeshStandardMaterial({ color: bodyColor, roughness: 0.45 });
+      const bellyMat = new THREE.MeshStandardMaterial({ color: bellyColor, roughness: 0.5 });
+      const darkMat = new THREE.MeshBasicMaterial({ color: 0x1e293b });
+      const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const blushMat = new THREE.MeshBasicMaterial({ color: 0xfb7185, transparent: true, opacity: 0.72 });
+
+      // Chubby chibi body
+      const body = new THREE.Mesh(new THREE.SphereGeometry(1.1, 18, 14), bodyMat);
+      body.scale.set(1.0, 0.92, 0.9);
+      body.position.y = 1.1;
+      body.castShadow = true;
+      g.add(body);
+
+      const belly = new THREE.Mesh(new THREE.SphereGeometry(0.75, 14, 12), bellyMat);
+      belly.position.set(0, 1.05, 0.52);
+      g.add(belly);
+
+      // Oversized chibi head
+      const head = new THREE.Mesh(new THREE.SphereGeometry(1.25, 20, 16), bodyMat);
+      head.position.y = 2.65;
+      head.castShadow = true;
+      g.add(head);
+
+      // Cute ears
+      if (type === 'bear') {
+        [-0.9, 0.9].forEach(ex => {
+          const ear = new THREE.Mesh(new THREE.SphereGeometry(0.45, 12, 12), bodyMat);
+          ear.position.set(ex, 3.65, 0);
+          const inner = new THREE.Mesh(new THREE.SphereGeometry(0.24, 10, 10), bellyMat);
+          inner.position.set(ex, 3.65, 0.25);
+          g.add(ear, inner);
+        });
+      } else {
+        [-0.55, 0.55].forEach(ex => {
+          const ear = new THREE.Mesh(new THREE.SphereGeometry(0.36, 12, 12), bodyMat);
+          ear.scale.set(0.8, 2.35, 0.65);
+          ear.position.set(ex, 4.15, 0);
+          ear.rotation.z = ex > 0 ? -0.18 : 0.18;
+          g.add(ear);
+        });
+      }
+
+      // Sparkling Chibi Eyes + Rosy Cheeks + Cute Snout
+      [-0.45, 0.45].forEach(ex => {
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(0.2, 12, 10), darkMat);
+        eye.position.set(ex, 2.75, 1.12);
+        const sparkle = new THREE.Mesh(new THREE.SphereGeometry(0.075, 8, 8), whiteMat);
+        sparkle.position.set(ex + 0.06, 2.83, 1.27);
+        const cheek = new THREE.Mesh(new THREE.SphereGeometry(0.2, 10, 8), blushMat);
+        cheek.scale.set(1.2, 0.7, 0.5);
+        cheek.position.set(ex * 1.45, 2.42, 1.02);
+        g.add(eye, sparkle, cheek);
+      });
+
+      const snout = new THREE.Mesh(new THREE.SphereGeometry(0.32, 12, 10), bellyMat);
+      snout.scale.set(1.2, 0.85, 0.75);
+      snout.position.set(0, 2.42, 1.12);
+      const nose = new THREE.Mesh(new THREE.SphereGeometry(0.11, 10, 8), darkMat);
+      nose.position.set(0, 2.52, 1.32);
+      g.add(snout, nose);
+
+      // Little waving arms & stubby feet
+      [-1.12, 1.12].forEach(ax => {
+        const arm = new THREE.Mesh(new THREE.SphereGeometry(0.36, 10, 10), bodyMat);
+        arm.scale.set(1.2, 0.85, 0.85);
+        arm.position.set(ax, 1.38, 0.15);
+        g.add(arm);
+      });
+      [-0.48, 0.48].forEach(fx => {
+        const foot = new THREE.Mesh(new THREE.SphereGeometry(0.38, 10, 10), bodyMat);
+        foot.scale.set(0.95, 0.7, 1.25);
+        foot.position.set(fx, 0.25, 0.2);
+        g.add(foot);
+      });
+
+      return g;
+    }
+
+    function initThree() {
+      const container = document.getElementById('canvas-container');
+      scene = new THREE.Scene();
+      scene.background = new THREE.Color(0xdbeafe);
+      scene.fog = new THREE.FogExp2(0xfce7f3, 0.0085);
+
+      camera = new THREE.PerspectiveCamera(44, window.innerWidth / window.innerHeight, 0.1, 200);
+      camera.position.set(0, 5, 25);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.08;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+
+      // Bright Pastel Daytime Lighting
+      scene.add(new THREE.AmbientLight(0xffffff, 0.75));
+      scene.add(new THREE.HemisphereLight(0xe0f2fe, 0xfbcfe8, 0.7));
+
+      const keyLight = new THREE.DirectionalLight(0xfffbeb, 1.05);
+      keyLight.position.set(14, 24, 20);
+      keyLight.castShadow = true;
+      keyLight.shadow.mapSize.width = 2048;
+      keyLight.shadow.mapSize.height = 2048;
+      scene.add(keyLight);
+
+      const pinkFill = new THREE.PointLight(0xf9a8d4, 0.85, 45);
+      pinkFill.position.set(-14, 10, 12);
+      scene.add(pinkFill);
+
+      const skyFill = new THREE.PointLight(0x7dd3fc, 0.85, 45);
+      skyFill.position.set(14, 10, 12);
+      scene.add(skyFill);
+
+      roomGroup = new THREE.Group();
+      machineGroup = new THREE.Group();
+      fxGroup = new THREE.Group();
+      scene.add(roomGroup, machineGroup, fxGroup);
+
+      buildArcadeRoom();
+      buildCurrentMachine();
+      bindCameraControls(container);
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        resizeConfettiCanvas();
+      });
+    }
+
+    function buildArcadeRoom() {
+      chibiProps.mascots = [];
+      chibiProps.clouds = [];
+      chibiProps.stars = [];
+
+      // Cute Pastel Checkered Candy Floor (Cream & Strawberry Pink)
+      const gridCanvas = document.createElement('canvas');
+      gridCanvas.width = 256;
+      gridCanvas.height = 256;
+      const ctx = gridCanvas.getContext('2d');
+      ctx.fillStyle = '#fffbeb';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.fillStyle = '#fce7f3';
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.fillRect(128, 128, 128, 128);
+      ctx.strokeStyle = 'rgba(244, 114, 182, 0.18)';
+      ctx.lineWidth = 4;
+      ctx.strokeRect(0, 0, 256, 256);
+
+      const floorTex = new THREE.CanvasTexture(gridCanvas);
+      floorTex.wrapS = THREE.RepeatWrapping;
+      floorTex.wrapT = THREE.RepeatWrapping;
+      floorTex.repeat.set(22, 22);
+      floorTex.encoding = THREE.sRGBEncoding;
+
+      const floor = new THREE.Mesh(
+        new THREE.PlaneGeometry(140, 140),
+        new THREE.MeshStandardMaterial({ map: floorTex, roughness: 0.65, metalness: 0.05 })
+      );
+      floor.rotation.x = -Math.PI / 2;
+      floor.position.y = -8.2;
+      floor.receiveShadow = true;
+      roomGroup.add(floor);
+
+      // Giant Pastel Rainbow Arch in Background
+      const rainbowColors = [0xfb7185, 0xfbbf24, 0x34d399, 0x38bdf8, 0xc084fc];
+      rainbowColors.forEach((col, i) => {
+        const arc = new THREE.Mesh(
+          new THREE.TorusGeometry(22 - i * 1.05, 0.52, 12, 48, Math.PI),
+          new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: 0.85 })
+        );
+        arc.position.set(0, -8.2, -20);
+        roomGroup.add(arc);
+      });
+
+      // Fluffy 3D Pastel Clouds Floating in Background
+      const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.85 });
+      for (let i = 0; i < 10; i++) {
+        const cloud = new THREE.Group();
+        [[0, 0, 0, 2.2], [-1.9, -0.3, 0.2, 1.55], [1.9, -0.35, -0.2, 1.6], [0.5, 0.9, 0, 1.3]].forEach(([cx, cy, cz, r]) => {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), cloudMat);
+          puff.position.set(cx, cy, cz);
+          cloud.add(puff);
+        });
+        cloud.position.set(-34 + i * 7.8, 10 + (i % 3) * 3.5, -18 - (i % 2) * 8);
+        cloud.userData = { speed: 0.45 + Math.random() * 0.55 };
+        roomGroup.add(cloud);
+        chibiProps.clouds.push(cloud);
+      }
+
+      // Floating Pastel Stars & Gift Orbs around the arcade
+      const starColors = [0xfef08a, 0xf9a8d4, 0x7dd3fc, 0x86efac];
+      for (let i = 0; i < 14; i++) {
+        const star = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.55, 0),
+          new THREE.MeshStandardMaterial({
+            color: starColors[i % starColors.length],
+            emissive: starColors[i % starColors.length],
+            emissiveIntensity: 0.35,
+            roughness: 0.25
+          })
+        );
+        const side = i % 2 === 0 ? -1 : 1;
+        const baseY = -3 + (i % 5) * 3.2;
+        star.position.set(side * (11.5 + (i % 4) * 2.8), baseY, -6 + (i % 3) * 4);
+        star.userData = { baseY, phase: i * 0.9 };
+        roomGroup.add(star);
+        chibiProps.stars.push(star);
+      }
+
+      // Two Adorable Chibi Mascots (Bear on Left, Bunny on Right) cheering!
+      const bear = createChibiMascot('bear');
+      bear.position.set(-10.5, -8.2, 1.2);
+      bear.rotation.y = 0.42;
+      bear.userData = { baseY: -8.2, phase: 0 };
+      roomGroup.add(bear);
+      chibiProps.mascots.push(bear);
+
+      const bunny = createChibiMascot('bunny');
+      bunny.position.set(10.5, -8.2, 1.2);
+      bunny.rotation.y = -0.42;
+      bunny.userData = { baseY: -8.2, phase: Math.PI };
+      roomGroup.add(bunny);
+      chibiProps.mascots.push(bunny);
+    }
+
+    function clearGroup(g) {
+      while (g.children.length > 0) g.remove(g.children[0]);
+    }
+
+    function bindCameraControls(domEl) {
+      const onStart = (x, y) => {
+        camOrbit.isDragging = true;
+        camOrbit.lastX = x;
+        camOrbit.lastY = y;
+      };
+      const onMove = (x, y) => {
+        if (!camOrbit.isDragging) return;
+        const dx = x - camOrbit.lastX;
+        const dy = y - camOrbit.lastY;
+        camOrbit.lastX = x;
+        camOrbit.lastY = y;
+        camOrbit.targetTheta = Math.max(-1.15, Math.min(1.15, camOrbit.targetTheta - dx * 0.006));
+        camOrbit.targetPhi = Math.max(0.6, Math.min(1.65, camOrbit.targetPhi - dy * 0.006));
+      };
+      const onEnd = () => { camOrbit.isDragging = false; };
+
+      domEl.addEventListener('mousedown', e => onStart(e.clientX, e.clientY));
+      window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', onEnd);
+
+      domEl.addEventListener('wheel', e => {
+        camOrbit.targetRadius = Math.max(14, Math.min(42, camOrbit.targetRadius + e.deltaY * 0.025));
+      }, { passive: true });
+
+      domEl.addEventListener('touchstart', e => {
+        if (e.touches.length === 1) onStart(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      domEl.addEventListener('touchmove', e => {
+        if (e.touches.length === 1) onMove(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      domEl.addEventListener('touchend', onEnd);
+    }
+
+    /*************************************************************************
+     * 6. MODE 1: 3D GACHAPON CLAW MACHINE + REAL 3D BALL PHYSICS
+     *************************************************************************/
+    const gacha = {
+      bounds: { minX: -4.4, maxX: 4.4, minY: -3.2, maxY: 5.2, minZ: -3.6, maxZ: 3.6 },
+      ballRadius: 0.92,
+      balls: [],
+      clawGroup: null,
+      clawCable: null,
+      clawProngs: [],
+      clawPhase: 'idle', // 'idle' | 'mixing' | 'aim' | 'drop' | 'grab' | 'lift' | 'center' | 'crack'
+      clawTimer: 0,
+      clawX: 0,
+      clawZ: 0,
+      clawY: 4.8,
+      targetBall: null,
+      airJetTimer: 0,
+      crackHalves: null
+    };
+
+    function buildGachaMachine() {
+      clearGroup(machineGroup);
+      clearGroup(fxGroup);
+      gacha.balls = [];
+      gacha.clawPhase = 'idle';
+      gacha.clawX = 0;
+      gacha.clawZ = 0;
+      gacha.clawY = 4.8;
+      gacha.targetBall = null;
+      gacha.crackHalves = null;
+
+      const cabinetMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.32, metalness: 0.08 });
+      const trimMat = new THREE.MeshStandardMaterial({ color: 0xfffbeb, roughness: 0.28, metalness: 0.12 });
+      const darkBaseMat = new THREE.MeshStandardMaterial({ color: 0xfce7f3, roughness: 0.45, metalness: 0.05 });
+      const neonCyan = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+      const neonGold = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+
+      // Lower Pastel Arcade Cabinet Base
+      const base = new THREE.Mesh(new THREE.BoxGeometry(10.8, 4.4, 9.2), cabinetMat);
+      base.position.set(0, -6.0, 0);
+      base.castShadow = true;
+      base.receiveShadow = true;
+      machineGroup.add(base);
+
+      // Front Coin Panel & Prize Dispenser Door
+      const coinPanel = new THREE.Mesh(new THREE.BoxGeometry(9.6, 1.3, 0.5), trimMat);
+      coinPanel.position.set(0, -4.5, 4.55);
+      machineGroup.add(coinPanel);
+
+      // Cute Arcade Joystick + Big Push Button on front console
+      const joyStick = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.12, 0.7, 10), trimMat);
+      joyStick.position.set(-2.5, -3.9, 4.85);
+      const joyBall = new THREE.Mesh(new THREE.SphereGeometry(0.35, 14, 14), new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.2 }));
+      joyBall.position.set(-2.5, -3.5, 4.85);
+      const pushBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.48, 0.28, 16), new THREE.MeshStandardMaterial({ color: 0xfbbf24, roughness: 0.2 }));
+      pushBtn.position.set(2.3, -3.85, 4.85);
+      machineGroup.add(joyStick, joyBall, pushBtn);
+
+      // Chamber Floor (Inside Glass)
+      const chamberFloor = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.4, 8.2), darkBaseMat);
+      chamberFloor.position.set(0, -3.95, 0);
+      chamberFloor.receiveShadow = true;
+      machineGroup.add(chamberFloor);
+
+      // 4 Pastel Corner Pillars
+      const pillarPositions = [[-5.1, -4.3], [5.1, -4.3], [-5.1, 4.3], [5.1, 4.3]];
+      pillarPositions.forEach(([px, pz]) => {
+        const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.65, 10.2, 0.65), trimMat);
+        pillar.position.set(px, 1.1, pz);
+        machineGroup.add(pillar);
+
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 9.8, 0.18), neonGold);
+        strip.position.set(px * 0.96, 1.1, pz * 0.96);
+        machineGroup.add(strip);
+      });
+
+      // Transparent Glass Panels (Front, Back, Left, Right)
+      const glassMat = new THREE.MeshPhysicalMaterial({
+        color: 0xffffff,
+        transparent: true,
+        opacity: 0.16,
+        roughness: 0.08,
+        metalness: 0.05,
+        depthWrite: false
+      });
+      const glassFront = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 9.6), glassMat);
+      glassFront.position.set(0, 1.1, 4.35);
+      const glassBack = new THREE.Mesh(new THREE.PlaneGeometry(9.6, 9.6), glassMat);
+      glassBack.position.set(0, 1.1, -4.35);
+      const glassLeft = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 9.6), glassMat);
+      glassLeft.rotation.y = Math.PI / 2;
+      glassLeft.position.set(-5.05, 1.1, 0);
+      const glassRight = new THREE.Mesh(new THREE.PlaneGeometry(8.2, 9.6), glassMat);
+      glassRight.rotation.y = -Math.PI / 2;
+      glassRight.position.set(5.05, 1.1, 0);
+      machineGroup.add(glassFront, glassBack, glassLeft, glassRight);
+
+      // Top Pastel Marquee Header + Cute Chibi Cat/Bear Ears!
+      const header = new THREE.Mesh(new THREE.BoxGeometry(11.0, 2.2, 9.4), cabinetMat);
+      header.position.set(0, 7.1, 0);
+      machineGroup.add(header);
+
+      [-3.8, 3.8].forEach(ex => {
+        const earOuter = new THREE.Mesh(new THREE.SphereGeometry(1.45, 16, 14), cabinetMat);
+        earOuter.position.set(ex, 8.65, 1.5);
+        const earInner = new THREE.Mesh(new THREE.SphereGeometry(0.85, 12, 12), trimMat);
+        earInner.position.set(ex, 8.65, 2.35);
+        machineGroup.add(earOuter, earInner);
+      });
+
+      const marquee = new THREE.Mesh(
+        new THREE.PlaneGeometry(9.8, 1.65),
+        new THREE.MeshBasicMaterial({ map: createCanvasBanner('★ CHIBI PRIZE CLAW ★', '#fff1f2', '#fbbf24', '#db2777') })
+      );
+      marquee.position.set(0, 7.1, 4.74);
+      machineGroup.add(marquee);
+
+      // Overhead Claw Rail & Mechanical 3-Prong Claw
+      const railBar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 9.6, 10), trimMat);
+      railBar.rotation.z = Math.PI / 2;
+      railBar.position.set(0, 5.75, 0);
+      machineGroup.add(railBar);
+
+      gacha.clawCable = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.06, 0.06, 1.0, 8),
+        new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.8 })
+      );
+      machineGroup.add(gacha.clawCable);
+
+      gacha.clawGroup = new THREE.Group();
+      const clawHub = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.45, 0.55, 16), neonGold);
+      gacha.clawGroup.add(clawHub);
+
+      gacha.clawProngs = [];
+      for (let i = 0; i < 3; i++) {
+        const pivot = new THREE.Group();
+        pivot.rotation.y = (i * Math.PI * 2) / 3;
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.16, 1.25, 0.18), trimMat);
+        arm.position.set(0.52, -0.58, 0);
+        arm.rotation.z = -0.32;
+        const tip = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.65, 0.18), neonCyan);
+        tip.position.set(0.62, -1.22, 0);
+        tip.rotation.z = 0.45;
+        pivot.add(arm, tip);
+        gacha.clawGroup.add(pivot);
+        gacha.clawProngs.push(pivot);
+      }
+      gacha.clawGroup.position.set(0, gacha.clawY, 0);
+      machineGroup.add(gacha.clawGroup);
+
+      // Spawn 3D Capsule Balls for all participants
+      const validNames = state.names.map(n => n.trim()).filter(Boolean);
+      const count = validNames.length;
+      gacha.ballRadius = count > 35 ? 0.72 : (count > 22 ? 0.82 : 0.92);
+
+      validNames.forEach((name, idx) => {
+        const color = CAPSULE_COLORS[idx % CAPSULE_COLORS.length];
+        const tex = createCapsuleLabelTexture(name, color);
+        const mesh = new THREE.Mesh(
+          new THREE.SphereGeometry(gacha.ballRadius, 22, 18),
+          new THREE.MeshStandardMaterial({ map: tex, roughness: 0.2, metalness: 0.08 })
+        );
+        mesh.castShadow = true;
+        mesh.receiveShadow = true;
+
+        // Place in loose grid inside chamber so they tumble down naturally
+        const x = (Math.random() - 0.5) * 7.2;
+        const y = -2.2 + (idx % 5) * 1.15 + Math.random() * 0.5;
+        const z = (Math.random() - 0.5) * 5.6;
+        mesh.position.set(x, y, z);
+        machineGroup.add(mesh);
+
+        gacha.balls.push({
+          id: idx,
+          name,
+          color,
+          mesh,
+          vx: (Math.random() - 0.5) * 3.5,
+          vy: (Math.random() - 0.5) * 1.5,
+          vz: (Math.random() - 0.5) * 3.5,
+          grabbed: false
+        });
+      });
+
+      resetCameraView();
+      setMachineStatus(`พร้อมคีบ! มีของรางวัล ${validNames.length} ชิ้นในตู้`, 'pink', false);
+    }
+
+    function triggerGachaMix() {
+      if (state.busy) return;
+      sfx.playAirMix();
+      gacha.airJetTimer = 0.85;
+      for (const b of gacha.balls) {
+        b.vy += 8.5 + Math.random() * 7.5;
+        b.vx += (Math.random() - 0.5) * 10;
+        b.vz += (Math.random() - 0.5) * 10;
+      }
+      setMachineStatus('💨 กำลังเป่าลมคนกาชาปองของรางวัล!', 'cyan', true);
+      setTimeout(() => {
+        if (!state.busy && state.mode === 'gacha') {
+          setMachineStatus(`พร้อมคีบ! มีของรางวัล ${gacha.balls.length} ชิ้นในตู้`, 'pink', false);
+        }
+      }, 950);
+    }
+
+    function startGachaGrab() {
+      if (state.busy || gacha.balls.length === 0) return;
+      warmUpSpeech();
+      sfx.init();
+      sfx.playCoinInsert();
+
+      state.busy = true;
+      document.getElementById('btn-play-action').disabled = true;
+      document.getElementById('btn-mix-action').disabled = true;
+      document.getElementById('mode-switcher').classList.add('opacity-50', 'pointer-events-none');
+
+      // Step 1: Quick air burst mix before claw aims!
+      gacha.airJetTimer = 0.7;
+      for (const b of gacha.balls) {
+        b.vy += 7.5 + Math.random() * 6.5;
+        b.vx += (Math.random() - 0.5) * 9;
+        b.vz += (Math.random() - 0.5) * 9;
+      }
+      sfx.playAirMix();
+
+      // Choose random physical ball fairly
+      gacha.targetBall = gacha.balls[Math.floor(Math.random() * gacha.balls.length)];
+      gacha.clawPhase = 'mixing';
+      gacha.clawTimer = 0.95;
+      setMachineStatus('💨 เป่าลมคลุกเคล้าลูกบอล...', 'pink', true);
+    }
+
+    function updateGachaPhysics(dt) {
+      const r = gacha.ballRadius;
+      const bnd = gacha.bounds;
+      const gravity = -24.0;
+      const bounce = 0.48;
+
+      if (gacha.airJetTimer > 0) {
+        gacha.airJetTimer -= dt;
+      }
+
+      // 1. Integrate ball velocities & wall collisions
+      for (const b of gacha.balls) {
+        if (b.grabbed) continue;
+
+        b.vy += gravity * dt;
+        b.mesh.position.x += b.vx * dt;
+        b.mesh.position.y += b.vy * dt;
+        b.mesh.position.z += b.vz * dt;
+
+        // Roll rotation visual
+        b.mesh.rotation.z -= b.vx * dt * 0.45;
+        b.mesh.rotation.x += b.vz * dt * 0.45;
+
+        // Floor & Ceiling
+        if (b.mesh.position.y < bnd.minY + r) {
+          b.mesh.position.y = bnd.minY + r;
+          if (Math.abs(b.vy) > 1.2) b.vy = -b.vy * bounce;
+          else b.vy = 0;
+          b.vx *= 0.94;
+          b.vz *= 0.94;
+        } else if (b.mesh.position.y > bnd.maxY - r) {
+          b.mesh.position.y = bnd.maxY - r;
+          b.vy = -Math.abs(b.vy) * bounce;
+        }
+
+        // X walls
+        if (b.mesh.position.x < bnd.minX + r) {
+          b.mesh.position.x = bnd.minX + r;
+          b.vx = Math.abs(b.vx) * bounce;
+        } else if (b.mesh.position.x > bnd.maxX - r) {
+          b.mesh.position.x = bnd.maxX - r;
+          b.vx = -Math.abs(b.vx) * bounce;
+        }
+
+        // Z walls
+        if (b.mesh.position.z < bnd.minZ + r) {
+          b.mesh.position.z = bnd.minZ + r;
+          b.vz = Math.abs(b.vz) * bounce;
+        } else if (b.mesh.position.z > bnd.maxZ - r) {
+          b.mesh.position.z = bnd.maxZ - r;
+          b.vz = -Math.abs(b.vz) * bounce;
+        }
+      }
+
+      // 2. Sphere-Sphere elastic collisions (2 iterations for solid stacking)
+      const minDist = r * 2.02;
+      const minDistSq = minDist * minDist;
+      for (let iter = 0; iter < 2; iter++) {
+        for (let i = 0; i < gacha.balls.length; i++) {
+          const a = gacha.balls[i];
+          if (a.grabbed) continue;
+          for (let j = i + 1; j < gacha.balls.length; j++) {
+            const b = gacha.balls[j];
+            if (b.grabbed) continue;
+            const dx = b.mesh.position.x - a.mesh.position.x;
+            const dy = b.mesh.position.y - a.mesh.position.y;
+            const dz = b.mesh.position.z - a.mesh.position.z;
+            const dSq = dx * dx + dy * dy + dz * dz;
+            if (dSq > 0.0001 && dSq < minDistSq) {
+              const d = Math.sqrt(dSq);
+              const nx = dx / d, ny = dy / d, nz = dz / d;
+              const overlap = (minDist - d) * 0.5;
+              a.mesh.position.x -= nx * overlap;
+              a.mesh.position.y -= ny * overlap;
+              a.mesh.position.z -= nz * overlap;
+              b.mesh.position.x += nx * overlap;
+              b.mesh.position.y += ny * overlap;
+              b.mesh.position.z += nz * overlap;
+
+              const rvx = b.vx - a.vx;
+              const rvy = b.vy - a.vy;
+              const rvz = b.vz - a.vz;
+              const velAlongNormal = rvx * nx + rvy * ny + rvz * nz;
+              if (velAlongNormal < 0) {
+                const imp = -(1 + 0.35) * velAlongNormal * 0.5;
+                a.vx -= imp * nx; a.vy -= imp * ny; a.vz -= imp * nz;
+                b.vx += imp * nx; b.vy += imp * ny; b.vz += imp * nz;
+              }
+            }
+          }
+        }
+      }
+
+      // 3. Claw State Machine
+      if (gacha.clawPhase === 'mixing') {
+        gacha.clawTimer -= dt;
+        if (gacha.clawTimer <= 0) {
+          gacha.clawPhase = 'aim';
+          sfx.playClawServo(0.65, 240);
+          setMachineStatus('🎯 แขนกลกำลังเล็งเป้าหมาย...', 'amber', true);
+        }
+      } else if (gacha.clawPhase === 'aim' && gacha.targetBall) {
+        const tx = gacha.targetBall.mesh.position.x;
+        const tz = gacha.targetBall.mesh.position.z;
+        gacha.clawX = THREE.MathUtils.lerp(gacha.clawX, tx, dt * 4.5);
+        gacha.clawZ = THREE.MathUtils.lerp(gacha.clawZ, tz, dt * 4.5);
+        // Open prongs wide
+        gacha.clawProngs.forEach(p => { p.children[0].rotation.z = THREE.MathUtils.lerp(p.children[0].rotation.z, -0.58, dt * 6); });
+        if (Math.hypot(gacha.clawX - tx, gacha.clawZ - tz) < 0.18) {
+          gacha.clawPhase = 'drop';
+          sfx.playClawServo(0.7, 180);
+          setMachineStatus('⬇️ กำลังหย่อนแขนคีบลงไป!', 'amber', true);
+        }
+      } else if (gacha.clawPhase === 'drop' && gacha.targetBall) {
+        const tx = gacha.targetBall.mesh.position.x;
+        const ty = gacha.targetBall.mesh.position.y + 1.25;
+        const tz = gacha.targetBall.mesh.position.z;
+        gacha.clawX = THREE.MathUtils.lerp(gacha.clawX, tx, dt * 8);
+        gacha.clawZ = THREE.MathUtils.lerp(gacha.clawZ, tz, dt * 8);
+        gacha.clawY = THREE.MathUtils.lerp(gacha.clawY, ty, dt * 5.2);
+        if (Math.abs(gacha.clawY - ty) < 0.22) {
+          gacha.clawPhase = 'grab';
+          gacha.clawTimer = 0.42;
+          gacha.targetBall.grabbed = true;
+          sfx.playClick();
+          setMachineStatus('✊ คีบติดแล้ว! กำลังยกขึ้น...', 'pink', true);
+        }
+      } else if (gacha.clawPhase === 'grab') {
+        gacha.clawTimer -= dt;
+        gacha.clawProngs.forEach(p => { p.children[0].rotation.z = THREE.MathUtils.lerp(p.children[0].rotation.z, -0.18, dt * 10); });
+        if (gacha.targetBall) {
+          gacha.targetBall.mesh.position.set(gacha.clawX, gacha.clawY - 1.15, gacha.clawZ);
+        }
+        if (gacha.clawTimer <= 0) {
+          gacha.clawPhase = 'lift';
+          sfx.playClawServo(0.75, 290);
+        }
+      } else if (gacha.clawPhase === 'lift') {
+        gacha.clawY = THREE.MathUtils.lerp(gacha.clawY, 4.6, dt * 3.8);
+        gacha.clawX = THREE.MathUtils.lerp(gacha.clawX, 0, dt * 2.5);
+        gacha.clawZ = THREE.MathUtils.lerp(gacha.clawZ, 2.2, dt * 2.5);
+        if (gacha.targetBall) {
+          gacha.targetBall.mesh.position.set(gacha.clawX, gacha.clawY - 1.15, gacha.clawZ);
+          gacha.targetBall.mesh.rotation.y += dt * 4;
+        }
+        if (Math.abs(gacha.clawY - 4.6) < 0.2) {
+          gacha.clawPhase = 'crack';
+          gacha.clawTimer = 1.05;
+          spawnCapsuleCrackFX(gacha.targetBall);
+          sfx.playCapsulePop();
+          state.cameraShake = 0.45;
+          setMachineStatus('✨ แคปซูลแตกออกแล้ว!', 'emerald', true);
+        }
+      } else if (gacha.clawPhase === 'crack') {
+        gacha.clawTimer -= dt;
+        if (gacha.crackHalves) {
+          gacha.crackHalves.top.position.y += dt * 2.6;
+          gacha.crackHalves.top.rotation.z += dt * 3;
+          gacha.crackHalves.bottom.position.y -= dt * 2.6;
+          gacha.crackHalves.bottom.rotation.z -= dt * 3;
+          gacha.crackHalves.glow.scale.multiplyScalar(1 + dt * 2.2);
+        }
+        if (gacha.clawTimer <= 0) {
+          const winnerName = gacha.targetBall ? gacha.targetBall.name : '';
+          gacha.clawPhase = 'idle';
+          completeArcadeDraw([winnerName]);
+        }
+      }
+
+      // Sync Claw & Cable Meshes
+      if (gacha.clawGroup && gacha.clawCable) {
+        gacha.clawGroup.position.set(gacha.clawX, gacha.clawY, gacha.clawZ);
+        const cableTop = 5.75;
+        const len = Math.max(0.2, cableTop - gacha.clawY);
+        gacha.clawCable.scale.y = len;
+        gacha.clawCable.position.set(gacha.clawX, gacha.clawY + len / 2, gacha.clawZ);
+      }
+    }
+
+    function spawnCapsuleCrackFX(ball) {
+      if (!ball) return;
+      const pos = ball.mesh.position.clone();
+      ball.mesh.visible = false;
+
+      const top = new THREE.Mesh(
+        new THREE.SphereGeometry(gacha.ballRadius * 1.15, 18, 12, 0, Math.PI * 2, 0, Math.PI / 2),
+        new THREE.MeshStandardMaterial({ color: ball.color, roughness: 0.2 })
+      );
+      top.position.copy(pos);
+
+      const bottom = new THREE.Mesh(
+        new THREE.SphereGeometry(gacha.ballRadius * 1.15, 18, 12, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2),
+        new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.2 })
+      );
+      bottom.position.copy(pos);
+
+      const glow = new THREE.Mesh(
+        new THREE.SphereGeometry(0.85, 16, 16),
+        new THREE.MeshBasicMaterial({ color: 0xfef08a, transparent: true, opacity: 0.85 })
+      );
+      glow.position.copy(pos);
+
+      const tag = createFloatingTag(ball.name, 1.5);
+      tag.position.copy(pos);
+
+      fxGroup.add(top, bottom, glow, tag);
+      gacha.crackHalves = { top, bottom, glow, tag };
+    }
+
+    /*************************************************************************
+     * 7. MODE 2: 3D PLINKO / PACHINKO BOARD + REAL PEG BOUNCE PHYSICS
+     *************************************************************************/
+    const plinko = {
+      boardWidth: 16.4,
+      boardTop: 6.4,
+      boardBottom: -6.2,
+      pegs: [],
+      slots: [],
+      balls: [],
+      dropperGroup: null,
+      dropperX: 0,
+      winnersCollected: [],
+      expectedBalls: 1
+    };
+
+    function buildPlinkoBoard(shuffleSlots = false) {
+      clearGroup(machineGroup);
+      clearGroup(fxGroup);
+      plinko.pegs = [];
+      plinko.slots = [];
+      plinko.balls = [];
+      plinko.winnersCollected = [];
+
+      const frameMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.35, metalness: 0.1 });
+      const backMat = new THREE.MeshStandardMaterial({ color: 0xfff1f2, roughness: 0.55 });
+      const neonCyan = new THREE.MeshBasicMaterial({ color: 0xfbbf24 });
+      const neonPink = new THREE.MeshBasicMaterial({ color: 0xf472b6 });
+
+      // Main Pastel Plinko Backboard
+      const board = new THREE.Mesh(new THREE.BoxGeometry(plinko.boardWidth + 1.2, 14.6, 0.8), backMat);
+      board.position.set(0, 0.2, -0.6);
+      board.receiveShadow = true;
+      machineGroup.add(board);
+
+      // Side Candy Rails
+      [-plinko.boardWidth / 2 - 0.35, plinko.boardWidth / 2 + 0.35].forEach(rx => {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(0.65, 14.8, 1.8), frameMat);
+        rail.position.set(rx, 0.2, 0.1);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.18, 14.2, 0.18), neonCyan);
+        strip.position.set(rx * 0.96, 0.2, 0.98);
+        machineGroup.add(rail, strip);
+      });
+
+      // Top Pastel Marquee + Cute Ears
+      const topBar = new THREE.Mesh(new THREE.BoxGeometry(plinko.boardWidth + 1.8, 1.8, 1.8), frameMat);
+      topBar.position.set(0, 8.2, 0.1);
+      const sign = new THREE.Mesh(
+        new THREE.PlaneGeometry(11.5, 1.4),
+        new THREE.MeshBasicMaterial({ map: createCanvasBanner('★ CHIBI PRIZE PLINKO ★', '#fffbeb', '#38bdf8', '#db2777') })
+      );
+      sign.position.set(0, 8.2, 1.04);
+      machineGroup.add(topBar, sign);
+
+      [-5.6, 5.6].forEach(ex => {
+        const ear = new THREE.Mesh(new THREE.SphereGeometry(1.15, 14, 12), frameMat);
+        ear.position.set(ex, 9.45, 0.1);
+        machineGroup.add(ear);
+      });
+
+      // Moving Ball Dropper Carriage at Top
+      plinko.dropperGroup = new THREE.Group();
+      const carriage = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.65, 0.45, 1.0, 16),
+        new THREE.MeshStandardMaterial({ color: 0xf472b6, emissive: 0xbe185d, emissiveIntensity: 0.5 })
+      );
+      plinko.dropperGroup.add(carriage);
+      plinko.dropperGroup.position.set(0, 6.8, 0.25);
+      machineGroup.add(plinko.dropperGroup);
+
+      // Staggered Metallic Peg Pyramid (8 rows)
+      const rows = 8;
+      const startY = 5.1;
+      const rowStep = 1.24;
+      const colStep = 1.48;
+      const pegGeo = new THREE.CylinderGeometry(0.18, 0.18, 0.95, 12);
+      pegGeo.rotateX(Math.PI / 2);
+
+      for (let r = 0; r < rows; r++) {
+        const cols = r % 2 === 0 ? 10 : 9;
+        const rowWidth = (cols - 1) * colStep;
+        const y = startY - r * rowStep;
+        for (let c = 0; c < cols; c++) {
+          const x = -rowWidth / 2 + c * colStep;
+          const pegMat = new THREE.MeshStandardMaterial({
+            color: 0xf472b6,
+            emissive: 0xec4899,
+            emissiveIntensity: 0.15,
+            metalness: 0.25,
+            roughness: 0.25
+          });
+          const pegMesh = new THREE.Mesh(pegGeo, pegMat);
+          pegMesh.position.set(x, y, 0.18);
+          machineGroup.add(pegMesh);
+
+          plinko.pegs.push({
+            x,
+            y,
+            radius: 0.2,
+            rowProgress: r / (rows - 1),
+            mesh: pegMesh,
+            glowTimer: 0
+          });
+        }
+      }
+
+      // Bottom Name Slots (Supports up to 14 visible slots; if more names, shuffles fairly onto board)
+      let pool = state.names.map(n => n.trim()).filter(Boolean);
+      if (shuffleSlots || pool.length > 14) {
+        pool = [...pool].sort(() => Math.random() - 0.5);
+      }
+      const slotNames = pool.slice(0, Math.min(14, pool.length));
+      const slotCount = Math.max(2, slotNames.length);
+      const slotW = plinko.boardWidth / slotCount;
+      const slotY = -5.65;
+
+      // Bottom floor catching tray
+      const bottomTray = new THREE.Mesh(new THREE.BoxGeometry(plinko.boardWidth + 1.4, 0.7, 2.0), frameMat);
+      bottomTray.position.set(0, -6.95, 0.1);
+      machineGroup.add(bottomTray);
+
+      for (let i = 0; i < slotCount; i++) {
+        const leftX = -plinko.boardWidth / 2 + i * slotW;
+        const centerX = leftX + slotW / 2;
+        const color = CAPSULE_COLORS[i % CAPSULE_COLORS.length];
+
+        // Divider wall
+        if (i > 0) {
+          const div = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.5, 1.3), neonPink);
+          div.position.set(leftX, slotY, 0.2);
+          machineGroup.add(div);
+        }
+
+        // Glowing Slot Pad
+        const padMat = new THREE.MeshStandardMaterial({
+          color,
+          emissive: color,
+          emissiveIntensity: 0.35,
+          roughness: 0.3
+        });
+        const pad = new THREE.Mesh(new THREE.BoxGeometry(slotW - 0.18, 0.32, 1.2), padMat);
+        pad.position.set(centerX, -6.5, 0.2);
+        machineGroup.add(pad);
+
+        // Nameplate Sprite inside/below each slot
+        const label = createFloatingTag(slotNames[i], Math.min(1.0, (slotW / 1.85)));
+        label.position.set(centerX, -6.05 - (i % 2 === 0 ? 0.0 : 0.62), 0.95);
+        machineGroup.add(label);
+
+        plinko.slots.push({
+          index: i,
+          name: slotNames[i],
+          minX: leftX,
+          maxX: leftX + slotW,
+          centerX,
+          pad,
+          color
+        });
+      }
+
+      resetCameraView();
+      const extraNote = state.names.length > 14 ? ` (สุ่มแสดง 14 จาก ${state.names.length} รางวัล)` : '';
+      setMachineStatus(`พร้อมปล่อยบอลสุ่มของรางวัล!${extraNote}`, 'pink', false);
+    }
+
+    function startPlinkoDrop() {
+      if (state.busy || plinko.slots.length === 0) return;
+      warmUpSpeech();
+      sfx.init();
+      sfx.playCoinInsert();
+
+      state.busy = true;
+      plinko.balls = [];
+      plinko.winnersCollected = [];
+      plinko.expectedBalls = Math.min(state.plinkoBallCount, plinko.slots.length);
+
+      document.getElementById('btn-play-action').disabled = true;
+      document.getElementById('btn-mix-action').disabled = true;
+      document.getElementById('mode-switcher').classList.add('opacity-50', 'pointer-events-none');
+      setMachineStatus(`🌈 ปล่อยลูกบอล ${plinko.expectedBalls} ลูก! ลุ้นรับของรางวัล...`, 'amber', true);
+
+      for (let i = 0; i < plinko.expectedBalls; i++) {
+        setTimeout(() => {
+          const dropX = plinko.dropperX + (Math.random() - 0.5) * 1.4;
+          const ballMesh = new THREE.Mesh(
+            new THREE.SphereGeometry(0.36, 20, 16),
+            new THREE.MeshStandardMaterial({
+              color: 0xfef08a,
+              emissive: 0xf59e0b,
+              emissiveIntensity: 0.45,
+              metalness: 0.85,
+              roughness: 0.15
+            })
+          );
+          ballMesh.position.set(dropX, 6.2, 0.25);
+          ballMesh.castShadow = true;
+          fxGroup.add(ballMesh);
+
+          plinko.balls.push({
+            mesh: ballMesh,
+            x: dropX,
+            y: 6.2,
+            vx: (Math.random() - 0.5) * 2.2,
+            vy: -1.5,
+            radius: 0.36,
+            landed: false
+          });
+        }, i * 380);
+      }
+    }
+
+    function updatePlinkoPhysics(dt) {
+      // Smoothly sweep dropper carriage back and forth when idle
+      if (!state.busy && plinko.dropperGroup) {
+        plinko.dropperX = Math.sin(clock.elapsedTime * 1.35) * (plinko.boardWidth * 0.36);
+        plinko.dropperGroup.position.x = plinko.dropperX;
+      }
+
+      // Decay peg hit glow
+      for (const peg of plinko.pegs) {
+        if (peg.glowTimer > 0) {
+          peg.glowTimer = Math.max(0, peg.glowTimer - dt * 3.5);
+          peg.mesh.material.emissiveIntensity = 0.15 + peg.glowTimer * 1.8;
+          peg.mesh.material.emissive.setHex(peg.glowTimer > 0.2 ? 0xfacc15 : 0xec4899);
+        }
+      }
+
+      if (plinko.balls.length === 0) return;
+
+      const gravity = -22.5;
+      const halfW = plinko.boardWidth / 2;
+      const subSteps = 3;
+      const subDt = dt / subSteps;
+
+      for (const ball of plinko.balls) {
+        if (ball.landed) continue;
+
+        for (let s = 0; s < subSteps; s++) {
+          ball.vy += gravity * subDt;
+          ball.x += ball.vx * subDt;
+          ball.y += ball.vy * subDt;
+
+          // Left / Right board walls
+          if (ball.x < -halfW + ball.radius) {
+            ball.x = -halfW + ball.radius;
+            ball.vx = Math.abs(ball.vx) * 0.72;
+          } else if (ball.x > halfW - ball.radius) {
+            ball.x = halfW - ball.radius;
+            ball.vx = -Math.abs(ball.vx) * 0.72;
+          }
+
+          // Peg collisions
+          for (const peg of plinko.pegs) {
+            const dx = ball.x - peg.x;
+            const dy = ball.y - peg.y;
+            const minD = ball.radius + peg.radius;
+            const dSq = dx * dx + dy * dy;
+            if (dSq < minD * minD && dSq > 0.00001) {
+              const d = Math.sqrt(dSq);
+              const nx = dx / d;
+              const ny = dy / d;
+              ball.x = peg.x + nx * minD;
+              ball.y = peg.y + ny * minD;
+
+              const dot = ball.vx * nx + ball.vy * ny;
+              if (dot < 0) {
+                ball.vx = (ball.vx - 1.62 * dot * nx) + (Math.random() - 0.5) * 1.15;
+                ball.vy = (ball.vy - 1.62 * dot * ny);
+                peg.glowTimer = 1.0;
+                sfx.playPegHit(peg.rowProgress);
+              }
+            }
+          }
+
+          // Slot Divider collisions near bottom
+          if (ball.y < -4.3) {
+            for (const slot of plinko.slots) {
+              if (Math.abs(ball.x - slot.minX) < ball.radius + 0.08) {
+                ball.vx = (ball.x < slot.minX ? -1 : 1) * Math.abs(ball.vx) * 0.5;
+              }
+            }
+          }
+
+          // Check landing in slot
+          if (ball.y <= -6.05) {
+            ball.y = -6.05;
+            ball.vx = 0;
+            ball.vy = 0;
+            ball.landed = true;
+
+            const matched = plinko.slots.find(sl => ball.x >= sl.minX && ball.x <= sl.maxX) || plinko.slots[0];
+            if (matched) {
+              matched.pad.material.emissiveIntensity = 1.8;
+              plinko.winnersCollected.push(matched.name);
+              sfx.playCapsulePop();
+            }
+            break;
+          }
+        }
+
+        ball.mesh.position.set(ball.x, ball.y, 0.25);
+      }
+
+      // Check if all dropped balls have landed
+      if (plinko.balls.length === plinko.expectedBalls && plinko.balls.every(b => b.landed)) {
+        const uniqueWinners = [...new Set(plinko.winnersCollected)];
+        plinko.balls = [];
+        setTimeout(() => completeArcadeDraw(uniqueWinners), 450);
+      }
+    }
+
+    function buildCurrentMachine() {
+      state.busy = false;
+      document.getElementById('btn-play-action').disabled = false;
+      document.getElementById('btn-mix-action').disabled = false;
+      document.getElementById('mode-switcher').classList.remove('opacity-50', 'pointer-events-none');
+      updateModeHUD();
+
+      if (state.mode === 'gacha') {
+        buildGachaMachine();
+      } else {
+        buildPlinkoBoard(false);
+      }
+    }
+
+    function completeArcadeDraw(winners) {
+      state.busy = false;
+      document.getElementById('btn-play-action').disabled = false;
+      document.getElementById('btn-mix-action').disabled = false;
+      document.getElementById('mode-switcher').classList.remove('opacity-50', 'pointer-events-none');
+      setMachineStatus('🎁 ออกรางวัลแล้ว!', 'emerald', false);
+
+      const cleanWinners = winners.filter(Boolean);
+      if (cleanWinners.length === 0) return;
+
+      state.lastWinners = cleanWinners;
+      state.roundNumber += 1;
+      state.history.unshift({
+        round: state.roundNumber,
+        prize: state.prizeName,
+        winners: [...cleanWinners],
+        time: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
+      });
+      updateHistoryUI();
+
+      sfx.playFanfare();
+      launchConfetti();
+      showWinnerModal(cleanWinners);
+
+      if (state.ttsEnabled) {
+        setTimeout(() => announceWinnersThai(cleanWinners), 450);
+      } else {
+        setTimeout(() => sfx.playApplause(3.2), 850);
+      }
+    }
+
+    /*************************************************************************
+     * 8. WINNER MODAL & CONFETTI SYSTEM
+     *************************************************************************/
+    let confettiCanvas = null;
+    let confettiCtx = null;
+    let confettiParticles = [];
+
+    function showWinnerModal(winners) {
+      const modal = document.getElementById('winner-modal');
+      const prizeLabel = document.getElementById('modal-prize-label');
+      const listEl = document.getElementById('modal-winners-list');
+      if (!modal || !listEl) return;
+
+      if (prizeLabel) prizeLabel.textContent = state.prizeName;
+      const isSingle = winners.length === 1;
+
+      listEl.innerHTML = winners.map(w => `
+        <div class="px-6 py-3.5 rounded-2xl bg-gradient-to-br from-pink-100 via-amber-50 to-sky-100 border-2 border-pink-300 shadow-md">
+          <div class="font-display font-black ${isSingle ? 'text-2xl sm:text-4xl' : 'text-lg sm:text-2xl'} text-pink-600 tracking-wide">
+            🎁 ${escapeHTML(w)}
+          </div>
+        </div>
+      `).join('');
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeWinnerModal() {
+      const modal = document.getElementById('winner-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function resizeConfettiCanvas() {
+      confettiCanvas = document.getElementById('confetti-canvas');
+      if (!confettiCanvas) return;
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+      confettiCtx = confettiCanvas.getContext('2d');
+    }
+
+    function launchConfetti() {
+      if (!confettiCanvas) resizeConfettiCanvas();
+      const colors = ['#f472b6', '#fbbf24', '#22d3ee', '#34d399', '#a855f7', '#fb7185'];
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      for (let i = 0; i < 120; i++) {
+        const fromLeft = i % 2 === 0;
+        confettiParticles.push({
+          x: fromLeft ? w * 0.15 : w * 0.85,
+          y: h * 0.65,
+          vx: (fromLeft ? 1 : -1) * (4 + Math.random() * 11) + (Math.random() - 0.5) * 6,
+          vy: -(11 + Math.random() * 13),
+          size: 7 + Math.random() * 7,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.35,
+          life: 1.0
+        });
+      }
+    }
+
+    function updateConfetti() {
+      if (!confettiCtx) return;
+      confettiCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      for (let i = confettiParticles.length - 1; i >= 0; i--) {
+        const p = confettiParticles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.32;
+        p.rot += p.vrot;
+        p.life -= 0.007;
+        if (p.life <= 0 || p.y > window.innerHeight + 20) {
+          confettiParticles.splice(i, 1);
+          continue;
+        }
+        confettiCtx.save();
+        confettiCtx.globalAlpha = Math.max(0, p.life);
+        confettiCtx.translate(p.x, p.y);
+        confettiCtx.rotate(p.rot);
+        confettiCtx.fillStyle = p.color;
+        confettiCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+        confettiCtx.restore();
+      }
+    }
+
+    /*************************************************************************
+     * 9. MAIN ANIMATION LOOP
+     *************************************************************************/
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, clock.getDelta());
+      const t = clock.elapsedTime;
+
+      // Animate Chibi background props (bouncing mascots, drifting clouds, twinkling stars)
+      const excitement = state.busy ? 7.5 : 3.0;
+      for (const m of chibiProps.mascots) {
+        m.position.y = m.userData.baseY + Math.abs(Math.sin(t * excitement + m.userData.phase)) * (state.busy ? 0.95 : 0.4);
+      }
+      for (const c of chibiProps.clouds) {
+        c.position.x += c.userData.speed * dt;
+        if (c.position.x > 42) c.position.x = -42;
+      }
+      for (const s of chibiProps.stars) {
+        s.rotation.y += dt * 1.4;
+        s.position.y = s.userData.baseY + Math.sin(t * 2.2 + s.userData.phase) * 0.45;
+      }
+
+      if (state.mode === 'gacha') {
+        updateGachaPhysics(dt);
+      } else {
+        updatePlinkoPhysics(dt);
+      }
+
+      updateConfetti();
+
+      // Smooth Camera Orbit Interpolation
+      camOrbit.theta = THREE.MathUtils.lerp(camOrbit.theta, camOrbit.targetTheta, dt * 5);
+      camOrbit.phi = THREE.MathUtils.lerp(camOrbit.phi, camOrbit.targetPhi, dt * 5);
+      camOrbit.radius = THREE.MathUtils.lerp(camOrbit.radius, camOrbit.targetRadius, dt * 4);
+      camOrbit.currentLookAt.lerp(camOrbit.targetLookAt, dt * 4);
+
+      let shakeX = 0, shakeY = 0;
+      if (state.cameraShake > 0.01) {
+        shakeX = (Math.random() - 0.5) * state.cameraShake;
+        shakeY = (Math.random() - 0.5) * state.cameraShake;
+        state.cameraShake = Math.max(0, state.cameraShake - dt * 2.5);
+      }
+
+      camera.position.x = camOrbit.currentLookAt.x + camOrbit.radius * Math.sin(camOrbit.phi) * Math.sin(camOrbit.theta) + shakeX;
+      camera.position.y = camOrbit.currentLookAt.y + camOrbit.radius * Math.cos(camOrbit.phi) + shakeY;
+      camera.position.z = camOrbit.currentLookAt.z + camOrbit.radius * Math.sin(camOrbit.phi) * Math.cos(camOrbit.theta);
+      camera.lookAt(camOrbit.currentLookAt);
+
+      renderer.render(scene, camera);
+    }
+
+    /*************************************************************************
+     * 10. SETTINGS, HISTORY & UI EVENT BINDINGS
+     *************************************************************************/
+    function parseNamesInput(raw) {
+      return raw.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+    }
+
+    function syncNameTextarea() {
+      const ta = document.getElementById('textarea-names');
+      const badge = document.getElementById('settings-name-count');
+      if (ta) ta.value = state.names.join('\n');
+      if (badge) badge.textContent = state.names.length;
+    }
+
+    function updateHistoryUI() {
+      const badge = document.getElementById('history-count-badge');
+      const container = document.getElementById('history-list-container');
+      if (badge) badge.textContent = state.history.length;
+      if (!container) return;
+
+      if (state.history.length === 0) {
+        container.innerHTML = '<div class="text-center text-slate-400 py-8 text-sm">ยังไม่มีประวัติของรางวัลที่ออกในเซสชันนี้</div>';
+        return;
+      }
+
+      container.innerHTML = state.history.map(item => `
+        <div class="p-3.5 rounded-2xl bg-pink-50/70 border border-pink-200">
+          <div class="flex items-center justify-between text-xs text-slate-500 mb-1">
+            <span class="font-bold text-pink-600">รอบที่ ${item.round} • ${escapeHTML(item.prize)}</span>
+            <span>${escapeHTML(item.time)}</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5 mt-1.5">
+            ${item.winners.map(w => `<span class="px-2.5 py-1 rounded-lg bg-white border border-pink-300 text-pink-600 text-xs font-bold">🎁 ${escapeHTML(w)}</span>`).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openSettingsDrawer() {
+      const drawer = document.getElementById('settings-drawer');
+      const backdrop = document.getElementById('settings-backdrop');
+      syncNameTextarea();
+      backdrop.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        backdrop.classList.remove('opacity-0');
+        drawer.classList.remove('translate-x-full');
+      });
+    }
+
+    function closeSettingsDrawer() {
+      const drawer = document.getElementById('settings-drawer');
+      const backdrop = document.getElementById('settings-backdrop');
+      backdrop.classList.add('opacity-0');
+      drawer.classList.add('translate-x-full');
+      setTimeout(() => backdrop.classList.add('hidden'), 300);
+    }
+
+    function openHistoryModal() {
+      updateHistoryUI();
+      const modal = document.getElementById('history-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeHistoryModal() {
+      const modal = document.getElementById('history-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function setupUIEvents() {
+      syncNameTextarea();
+
+      // Mode Switcher (Gachapon Claw <-> Plinko)
+      const modeBtns = document.querySelectorAll('#mode-switcher button[data-mode]');
+      modeBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (state.busy) return;
+          sfx.playClick();
+          const newMode = btn.getAttribute('data-mode');
+          state.mode = newMode;
+          modeBtns.forEach(b => {
+            b.classList.remove('active-gacha', 'active-plinko');
+            b.classList.add('text-slate-600');
+          });
+          btn.classList.remove('text-slate-600');
+          btn.classList.add('active-' + newMode);
+          buildCurrentMachine();
+        });
+      });
+
+      // Main Play & Mix Actions
+      document.getElementById('btn-play-action').addEventListener('click', () => {
+        if (state.names.length === 0) {
+          showToast('ไม่มีของรางวัลเหลือในตู้แล้ว กรุณาเพิ่มของรางวัลในตั้งค่า', 'warning');
+          return;
+        }
+        if (state.mode === 'gacha') startGachaGrab();
+        else startPlinkoDrop();
+      });
+
+      document.getElementById('btn-mix-action').addEventListener('click', () => {
+        if (state.busy) return;
+        if (state.mode === 'gacha') {
+          triggerGachaMix();
+        } else {
+          sfx.playClick();
+          buildPlinkoBoard(true);
+          showToast('สลับตำแหน่งช่องของรางวัลใหม่แล้ว!', 'info');
+        }
+      });
+
+      document.getElementById('btn-reset-machine').addEventListener('click', () => {
+        sfx.playClick();
+        stopThaiSpeech();
+        buildCurrentMachine();
+      });
+
+      document.getElementById('btn-reset-cam').addEventListener('click', () => {
+        sfx.playClick();
+        resetCameraView();
+      });
+
+      // Audio & Fullscreen Toggles
+      const btnSfx = document.getElementById('btn-toggle-sfx');
+      btnSfx.addEventListener('click', () => {
+        state.sfxEnabled = !state.sfxEnabled;
+        btnSfx.classList.toggle('text-emerald-600', state.sfxEnabled);
+        btnSfx.classList.toggle('text-slate-400', !state.sfxEnabled);
+        btnSfx.querySelector('i').className = state.sfxEnabled ? 'fa-solid fa-volume-high' : 'fa-solid fa-volume-xmark';
+        showToast(state.sfxEnabled ? 'เปิดเสียงเอฟเฟกต์ตู้เกม (SFX)' : 'ปิดเสียงเอฟเฟกต์ (SFX)');
+      });
+
+      const btnTts = document.getElementById('btn-toggle-tts');
+      const toggleTtsDrawer = document.getElementById('toggle-tts-drawer');
+      const syncTtsUI = () => {
+        btnTts.classList.toggle('text-sky-600', state.ttsEnabled);
+        btnTts.classList.toggle('text-slate-400', !state.ttsEnabled);
+        if (toggleTtsDrawer) toggleTtsDrawer.checked = state.ttsEnabled;
+      };
+      btnTts.addEventListener('click', () => {
+        state.ttsEnabled = !state.ttsEnabled;
+        if (!state.ttsEnabled) stopThaiSpeech();
+        syncTtsUI();
+        showToast(state.ttsEnabled ? 'เปิดเสียงประกาศของรางวัลภาษาไทย' : 'ปิดเสียงประกาศของรางวัล');
+      });
+      if (toggleTtsDrawer) {
+        toggleTtsDrawer.addEventListener('change', () => {
+          state.ttsEnabled = toggleTtsDrawer.checked;
+          if (!state.ttsEnabled) stopThaiSpeech();
+          syncTtsUI();
+        });
+      }
+
+      document.getElementById('btn-fullscreen').addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        }
+      });
+
+      // Settings Drawer
+      document.getElementById('btn-open-settings').addEventListener('click', () => {
+        sfx.playClick();
+        openSettingsDrawer();
+      });
+      document.getElementById('btn-close-settings').addEventListener('click', closeSettingsDrawer);
+      document.getElementById('settings-backdrop').addEventListener('click', closeSettingsDrawer);
+
+      // TTS Settings
+      document.getElementById('select-tts-engine').addEventListener('change', e => {
+        state.ttsEngine = e.target.value;
+        if (state.ttsEngine === 'online') updateTtsStatusUI('เลือกใช้เสียงภาษาไทยออนไลน์');
+        else loadThaiVoices();
+      });
+      document.getElementById('select-tts-voice').addEventListener('change', e => { state.ttsVoiceURI = e.target.value; });
+      document.getElementById('range-tts-rate').addEventListener('input', e => {
+        state.ttsRate = parseFloat(e.target.value);
+        document.getElementById('label-tts-rate').textContent = state.ttsRate.toFixed(2) + 'x';
+      });
+      document.getElementById('range-tts-pitch').addEventListener('input', e => {
+        state.ttsPitch = parseFloat(e.target.value);
+        document.getElementById('label-tts-pitch').textContent = state.ttsPitch.toFixed(2);
+      });
+      document.getElementById('input-tts-prefix').addEventListener('input', e => { state.ttsPrefix = e.target.value; });
+      document.getElementById('btn-test-tts').addEventListener('click', () => {
+        warmUpSpeech();
+        const sample = state.names[0] || 'ตุ๊กตาหมี Chibi';
+        const prefix = stripEmojis(state.ttsPrefix || 'ขอแสดงความยินดีด้วยครับ คุณได้รับของรางวัล ได้แก่');
+        speakThaiText(`${prefix} ${normalizeThaiTitles(sample)} ขอเสียงปรบมือด้วยครับ`);
+      });
+
+      // Prize Input & File Import
+      const taNames = document.getElementById('textarea-names');
+      taNames.addEventListener('input', () => {
+        document.getElementById('settings-name-count').textContent = parseNamesInput(taNames.value).length;
+      });
+      document.getElementById('btn-reset-names').addEventListener('click', () => {
+        state.names = [...DEFAULT_NAMES];
+        syncNameTextarea();
+        showToast('รีเซ็ตรายการของรางวัลเป็นค่าเริ่มต้นแล้ว', 'info');
+      });
+      document.getElementById('file-import').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const parsed = parseNamesInput(ev.target.result || '');
+          if (parsed.length > 0) {
+            taNames.value = parsed.join('\n');
+            document.getElementById('settings-name-count').textContent = parsed.length;
+            showToast(`นำเข้า ${parsed.length} รายการของรางวัลสำเร็จ!`, 'success');
+          } else {
+            showToast('ไม่พบรายการในไฟล์ที่เลือก', 'warning');
+          }
+        };
+        reader.readAsText(file, 'UTF-8');
+        e.target.value = '';
+      });
+
+      // Apply Settings
+      document.getElementById('btn-apply-settings').addEventListener('click', () => {
+        sfx.playClick();
+        const parsed = parseNamesInput(taNames.value);
+        if (parsed.length < 1) {
+          showToast('กรุณาใส่ของรางวัลอย่างน้อย 1 รายการ', 'warning');
+          return;
+        }
+        state.names = parsed;
+        state.prizeName = document.getElementById('input-prize-name').value.trim() || 'กิจกรรมสุ่มแจกของรางวัล 🎁';
+        state.plinkoBallCount = parseInt(document.getElementById('select-plinko-balls').value, 10) || 1;
+        state.autoRemoveWinners = document.getElementById('toggle-auto-remove').checked;
+
+        document.getElementById('hud-prize-name').textContent = state.prizeName;
+        closeSettingsDrawer();
+        buildCurrentMachine();
+        showToast(`อัปเดตตู้ของรางวัลเรียบร้อย (${state.names.length} ชิ้น)`, 'success');
+      });
+
+      // Winner Modal Buttons
+      document.getElementById('btn-replay-tts').addEventListener('click', () => {
+        warmUpSpeech();
+        announceWinnersThai(state.lastWinners);
+      });
+      document.getElementById('btn-play-applause').addEventListener('click', () => {
+        sfx.playApplause(3.2);
+        launchConfetti();
+      });
+      document.getElementById('btn-stop-tts').addEventListener('click', stopThaiSpeech);
+
+      document.getElementById('btn-next-round').addEventListener('click', () => {
+        stopThaiSpeech();
+        if (state.autoRemoveWinners && state.lastWinners.length > 0) {
+          const winSet = new Set(state.lastWinners);
+          state.names = state.names.filter(n => !winSet.has(n));
+          syncNameTextarea();
+        }
+        closeWinnerModal();
+        buildCurrentMachine();
+      });
+
+      document.getElementById('btn-reroll-absent').addEventListener('click', () => {
+        stopThaiSpeech();
+        closeWinnerModal();
+        buildCurrentMachine();
+        if (state.names.length > 0) {
+          showToast('กำลังสุ่มของรางวัลใหม่!', 'info');
+          setTimeout(() => {
+            if (state.mode === 'gacha') startGachaGrab();
+            else startPlinkoDrop();
+          }, 350);
+        }
+      });
+
+      document.getElementById('btn-view-history-modal').addEventListener('click', () => {
+        closeWinnerModal();
+        openHistoryModal();
+      });
+
+      // History Modal Buttons
+      document.getElementById('btn-open-history-drawer').addEventListener('click', () => {
+        closeSettingsDrawer();
+        openHistoryModal();
+      });
+      document.getElementById('btn-close-history').addEventListener('click', closeHistoryModal);
+
+      document.getElementById('btn-copy-history').addEventListener('click', () => {
+        if (state.history.length === 0) {
+          showToast('ยังไม่มีประวัติของรางวัลให้คัดลอก', 'warning');
+          return;
+        }
+        const text = state.history.map(h => `รอบที่ ${h.round} (${h.prize}): ${h.winners.join(', ')}`).join('\n');
+        const tempTa = document.createElement('textarea');
+        tempTa.value = text;
+        document.body.appendChild(tempTa);
+        tempTa.select();
+        try {
+          document.execCommand('copy');
+          showToast('คัดลอกประวัติของรางวัลแล้ว!', 'success');
+        } catch (err) {
+          showToast('ไม่สามารถคัดลอกได้', 'error');
+        }
+        document.body.removeChild(tempTa);
+      });
+
+      document.getElementById('btn-clear-history').addEventListener('click', () => {
+        state.history = [];
+        state.roundNumber = 0;
+        updateHistoryUI();
+        showToast('ล้างประวัติของรางวัลแล้ว', 'info');
+      });
+    }
+
+    /*************************************************************************
+     * 11. BOOTSTRAP
+     *************************************************************************/
+    window.onload = function () {
+      try {
+        initThree();
+        setupUIEvents();
+        resizeConfettiCanvas();
+        animate();
+      } catch (err) {
+        console.error('Arcade init error:', err);
+      }
+    };
+  </script>
+</body>
+</html>

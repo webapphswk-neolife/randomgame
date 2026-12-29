@@ -1,0 +1,1062 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>3D Lucky Draw Game Hub — ศูนย์รวมเกมสุ่มรายชื่อ & ของรางวัล</title>
+
+  <!-- Google Fonts: Prompt & Kanit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;700;800;900&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Three.js r128 for interactive 3D ambient backdrop -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      min-height: 100vh;
+      font-family: 'Prompt', sans-serif;
+      overflow-x: hidden;
+      transition: background-color 0.35s ease, color 0.35s ease;
+    }
+
+    .font-display {
+      font-family: 'Kanit', sans-serif;
+    }
+
+    /* Dark Stage Theme (Default) */
+    body.theme-dark {
+      background-color: #070b16;
+      color: #f8fafc;
+    }
+
+    /* Bright Chibi Pastel Theme */
+    body.theme-pastel {
+      background-color: #fdf2f8;
+      color: #1e293b;
+    }
+
+    /* 3D Background Canvas */
+    #bg-canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      pointer-events: none;
+    }
+    #bg-canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Adaptive Glass Surfaces */
+    body.theme-dark .glass-card {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 1px solid rgba(255, 255, 255, 0.12);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.42);
+    }
+    body.theme-pastel .glass-card {
+      background: rgba(255, 255, 255, 0.85);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
+      border: 2px solid rgba(244, 114, 182, 0.28);
+      box-shadow: 0 12px 32px rgba(236, 72, 153, 0.14);
+    }
+
+    .game-card {
+      transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.25s ease, border-color 0.25s ease;
+    }
+    .game-card:hover {
+      transform: translateY(-6px);
+    }
+    body.theme-dark .game-card:hover {
+      border-color: rgba(56, 189, 248, 0.55);
+      box-shadow: 0 20px 44px rgba(14, 165, 233, 0.22);
+    }
+    body.theme-pastel .game-card:hover {
+      border-color: rgba(244, 114, 182, 0.65);
+      box-shadow: 0 18px 40px rgba(244, 114, 182, 0.26);
+    }
+
+    /* Filter Pills */
+    .filter-pill.active {
+      background: linear-gradient(135deg, #ec4899, #8b5cf6);
+      color: #ffffff;
+      border-color: transparent;
+      box-shadow: 0 4px 16px rgba(236, 72, 153, 0.4);
+    }
+
+    /* Dropzone highlight */
+    .drop-active {
+      outline: 3px dashed #38bdf8;
+      outline-offset: -6px;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 7px; height: 7px; }
+    ::-webkit-scrollbar-track { background: rgba(100, 116, 139, 0.12); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.45); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.75); }
+  </style>
+</head>
+<body class="theme-dark">
+  <!-- Interactive 3D Ambient Canvas -->
+  <div id="bg-canvas-container"></div>
+
+  <!-- Main Hub Wrapper -->
+  <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col min-h-screen">
+
+    <!-- ==================== HEADER / TOP BAR ==================== -->
+    <header class="glass-card rounded-3xl p-4 sm:p-6 mb-6 sm:mb-8 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+      <div class="flex items-center gap-4">
+        <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-pink-500 via-purple-500 to-sky-500 flex items-center justify-center text-white text-2xl shadow-lg shrink-0">
+          <i class="fa-solid fa-gamepad"></i>
+        </div>
+        <div>
+          <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-pink-400">
+            <span>STAGE LAUNCHER 3D</span>
+            <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
+            <span id="hub-count-badge" class="text-sky-400">4 เกมพร้อมใช้งาน</span>
+          </div>
+          <h1 class="font-display font-black text-2xl sm:text-3xl tracking-tight leading-tight">
+            ศูนย์รวมเกมสุ่มรายชื่อ & ของรางวัล 3D
+          </h1>
+          <p class="text-xs sm:text-sm opacity-75 mt-0.5">
+            เปิดเล่นบนเวทีได้ทันที หรือเลือกไฟล์ <code class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-400 font-mono text-xs">.html</code> จากเครื่องเพื่อเชื่อมต่อเข้าศูนย์รวม
+          </p>
+        </div>
+      </div>
+
+      <!-- Quick Action Toolbar -->
+      <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <button id="btn-open-master-list" class="px-4 py-2.5 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-400 font-semibold text-xs sm:text-sm flex items-center gap-2 transition active:scale-95">
+          <i class="fa-solid fa-clipboard-list"></i>
+          <span>คลังรายชื่อ/ของรางวัล</span>
+        </button>
+
+        <button id="btn-add-game" class="px-4 py-2.5 rounded-2xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-400 font-semibold text-xs sm:text-sm flex items-center gap-2 transition active:scale-95">
+          <i class="fa-solid fa-plus"></i>
+          <span>เพิ่มไฟล์เกม</span>
+        </button>
+
+        <button id="btn-toggle-theme" title="สลับธีมมืด / พาสเทล Chibi" class="px-3.5 py-2.5 rounded-2xl bg-purple-500/20 hover:bg-purple-500/30 border border-purple-400/40 text-purple-400 font-semibold text-xs sm:text-sm flex items-center gap-2 transition active:scale-95">
+          <i id="theme-icon" class="fa-solid fa-sun"></i>
+          <span id="theme-label" class="hidden sm:inline">ธีม Chibi</span>
+        </button>
+
+        <button id="btn-fullscreen" title="ขยายเต็มจอ" class="w-10 h-10 rounded-2xl bg-slate-500/20 hover:bg-slate-500/30 border border-slate-400/30 flex items-center justify-center transition active:scale-95">
+          <i class="fa-solid fa-expand"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- ==================== FILTER & SEARCH BAR ==================== -->
+    <section class="flex flex-col md:flex-row md:items-center justify-between gap-3 mb-6">
+      <div id="filter-bar" class="flex flex-wrap items-center gap-2">
+        <button data-filter="all" class="filter-pill active px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border border-slate-500/30 transition">
+          ทั้งหมด
+        </button>
+        <button data-filter="prize" class="filter-pill px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border border-slate-500/30 opacity-80 hover:opacity-100 transition">
+          🎁 สุ่มของรางวัล
+        </button>
+        <button data-filter="name" class="filter-pill px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border border-slate-500/30 opacity-80 hover:opacity-100 transition">
+          👥 สุ่มรายชื่อ
+        </button>
+        <button data-filter="chibi" class="filter-pill px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border border-slate-500/30 opacity-80 hover:opacity-100 transition">
+          🧸 สไตล์ Chibi
+        </button>
+        <button data-filter="physics" class="filter-pill px-4 py-2 rounded-full text-xs sm:text-sm font-semibold border border-slate-500/30 opacity-80 hover:opacity-100 transition">
+          🎰 ฟิสิกส์ & ตู้เกม
+        </button>
+      </div>
+
+      <!-- Search Input -->
+      <div class="relative w-full md:w-72">
+        <i class="fa-solid fa-magnifying-glass absolute left-3.5 top-1/2 -translate-y-1/2 text-slate-400 text-sm"></i>
+        <input id="input-search" type="text" placeholder="ค้นหาชื่อเกมหรือไฟล์..." class="glass-card w-full pl-10 pr-4 py-2.5 rounded-2xl text-sm focus:outline-none focus:border-sky-400 transition" />
+      </div>
+    </section>
+
+    <!-- ==================== QUICK LOCAL FILE DROP INFO ==================== -->
+    <div id="global-drop-banner" class="glass-card rounded-2xl px-4 py-3 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-sky-400/30">
+      <div class="flex items-center gap-3 text-xs sm:text-sm">
+        <div class="w-9 h-9 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center shrink-0">
+          <i class="fa-solid fa-folder-open"></i>
+        </div>
+        <div>
+          <span class="font-bold text-sky-400">วิธีใช้งานร่วมกับไฟล์ที่ดาวน์โหลดไว้:</span>
+          <span class="opacity-85">วางไฟล์ <code class="font-mono text-xs px-1 rounded bg-slate-500/20">game-hub-3d.html</code> ไว้ในโฟลเดอร์เดียวกับไฟล์เกมทั้งหมด หรือกดปุ่ม <strong>"แนบไฟล์ .html"</strong> บนการ์ด / ลากไฟล์มาวางเพื่อเปิดเล่นในหน้านี้ได้ทันที</span>
+        </div>
+      </div>
+      <label for="bulk-file-input" class="cursor-pointer shrink-0 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 shadow transition active:scale-95">
+        <i class="fa-solid fa-upload"></i>
+        <span>โหลดหลายไฟล์พร้อมกัน</span>
+      </label>
+      <input id="bulk-file-input" type="file" accept=".html,.htm" multiple class="hidden" />
+    </div>
+
+    <!-- ==================== GAME CARDS GRID ==================== -->
+    <main id="games-grid" class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-2 gap-5 sm:gap-6 flex-1">
+      <!-- Cards injected dynamically by JS -->
+    </main>
+
+    <!-- ==================== FOOTER ==================== -->
+    <footer class="mt-8 pt-4 border-t border-slate-500/20 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs opacity-65">
+      <div>🎮 3D Lucky Draw & Prize Game Hub • ออกแบบเพื่อใช้งานบนจอเวทีงานกิจกรรม</div>
+      <div class="flex items-center gap-3">
+        <button id="btn-reset-hub" class="hover:text-rose-400 underline transition">รีเซ็ตรายการเกมเริ่มต้น</button>
+      </div>
+    </footer>
+  </div>
+
+  <!-- ==================== FULLSCREEN GAME STAGE PLAYER MODAL ==================== -->
+  <div id="player-modal" class="fixed inset-0 z-50 hidden flex-col bg-slate-950">
+    <!-- Top Stage Bar -->
+    <div class="h-14 px-4 bg-slate-900/95 border-b border-white/10 flex items-center justify-between gap-3 shrink-0">
+      <div class="flex items-center gap-3 min-w-0">
+        <span id="player-icon" class="text-2xl">🎮</span>
+        <div class="min-w-0">
+          <div id="player-title" class="font-display font-bold text-white text-sm sm:text-base truncate">กำลังเปิดเกม...</div>
+          <div id="player-file-label" class="text-[11px] text-slate-400 font-mono truncate">file.html</div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2">
+        <button id="btn-player-reload" title="รีโหลดเกม" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-rotate-right"></i>
+          <span class="hidden sm:inline">รีโหลด</span>
+        </button>
+        <button id="btn-player-newtab" title="เปิดในแท็บใหม่" class="px-3 py-1.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-arrow-up-right-from-square"></i>
+          <span class="hidden sm:inline">แท็บใหม่</span>
+        </button>
+        <button id="btn-player-close" class="px-4 py-1.5 rounded-xl bg-rose-500 hover:bg-rose-400 text-white text-xs sm:text-sm font-bold flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-xmark"></i>
+          <span>กลับศูนย์รวม</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Embedded Game Iframe -->
+    <div class="relative flex-1 bg-black">
+      <iframe id="player-iframe" class="w-full h-full border-0" allow="autoplay; fullscreen"></iframe>
+    </div>
+  </div>
+
+  <!-- ==================== ADD / EDIT GAME MODAL ==================== -->
+  <div id="edit-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/65 backdrop-blur-md">
+    <div class="glass-card rounded-3xl max-w-lg w-full p-6 space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-500/20">
+        <h2 id="edit-modal-title" class="font-display font-bold text-xl">เพิ่ม / แก้ไขข้อมูลเกม</h2>
+        <button id="btn-close-edit" class="w-9 h-9 rounded-xl hover:bg-slate-500/20 flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <input type="hidden" id="edit-game-id" />
+
+      <div class="grid grid-cols-4 gap-3">
+        <div class="col-span-1">
+          <label class="block text-xs font-bold opacity-75 mb-1">ไอคอน</label>
+          <input id="edit-icon" type="text" value="🎲" class="w-full rounded-xl bg-slate-500/15 border border-slate-500/30 px-3 py-2 text-center text-xl focus:outline-none focus:border-sky-400" />
+        </div>
+        <div class="col-span-3">
+          <label class="block text-xs font-bold opacity-75 mb-1">ชื่อเกม</label>
+          <input id="edit-title" type="text" placeholder="เช่น Chibi Prize Arcade 3D" class="w-full rounded-xl bg-slate-500/15 border border-slate-500/30 px-3 py-2 text-sm focus:outline-none focus:border-sky-400" />
+        </div>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold opacity-75 mb-1">ชื่อไฟล์ HTML (สำหรับเปิดจากโฟลเดอร์เดียวกัน)</label>
+        <input id="edit-filename" type="text" placeholder="เช่น chibi_prize_arcade_3d.html" class="w-full rounded-xl bg-slate-500/15 border border-slate-500/30 px-3 py-2 text-sm font-mono focus:outline-none focus:border-sky-400" />
+        <p class="text-[11px] opacity-65 mt-1">ระบุชื่อไฟล์ให้ตรงกับไฟล์ที่บันทึกไว้ในโฟลเดอร์เดียวกัน (เช่น <code>last_one_standing_3d.html</code>)</p>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold opacity-75 mb-1">หมวดหมู่</label>
+        <select id="edit-category" class="w-full rounded-xl bg-slate-800 text-white border border-slate-500/30 px-3 py-2 text-sm focus:outline-none focus:border-sky-400">
+          <option value="prize">🎁 สุ่มของรางวัล</option>
+          <option value="name">👥 สุ่มรายชื่อ</option>
+        </select>
+      </div>
+
+      <div>
+        <label class="block text-xs font-bold opacity-75 mb-1">คำอธิบายสั้นๆ</label>
+        <textarea id="edit-desc" rows="3" placeholder="รายละเอียดรูปแบบการเล่นและจุดเด่น..." class="w-full rounded-xl bg-slate-500/15 border border-slate-500/30 px-3 py-2 text-sm focus:outline-none focus:border-sky-400"></textarea>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-2">
+        <button id="btn-cancel-edit" class="px-4 py-2 rounded-xl bg-slate-500/20 hover:bg-slate-500/30 text-sm font-semibold transition">ยกเลิก</button>
+        <button id="btn-save-edit" class="px-5 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-purple-500 hover:opacity-95 text-white text-sm font-bold shadow transition">
+          <i class="fa-solid fa-check mr-1"></i> บันทึกข้อมูล
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MASTER ROSTER & PRIZE CLIPBOARD MODAL ==================== -->
+  <div id="master-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/65 backdrop-blur-md">
+    <div class="glass-card rounded-3xl max-w-2xl w-full p-6 flex flex-col max-h-[85vh]">
+      <div class="flex items-center justify-between pb-3 border-b border-slate-500/20">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-clipboard-list text-amber-400 text-xl"></i>
+          <div>
+            <h2 class="font-display font-bold text-xl leading-tight">คลังรายชื่อ & ของรางวัลส่วนกลาง</h2>
+            <p class="text-xs opacity-70">บันทึกไว้ที่นี่เพื่อกดคัดลอกไปวางในเกมไหนก็ได้ใน 1 คลิก</p>
+          </div>
+        </div>
+        <button id="btn-close-master" class="w-9 h-9 rounded-xl hover:bg-slate-500/20 flex items-center justify-center">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 py-4 overflow-y-auto flex-1">
+        <!-- Master Names -->
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold uppercase tracking-wider text-sky-400">👥 รายชื่อผู้เข้าร่วม (<span id="master-names-count">0</span>)</label>
+            <button id="btn-copy-master-names" class="text-xs px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 text-sky-400 font-semibold transition">
+              <i class="fa-solid fa-copy mr-1"></i>คัดลอก
+            </button>
+          </div>
+          <textarea id="textarea-master-names" rows="10" class="w-full rounded-xl bg-slate-500/15 border border-slate-500/30 p-3 text-sm leading-relaxed focus:outline-none focus:border-sky-400"></textarea>
+        </div>
+
+        <!-- Master Prizes -->
+        <div class="flex flex-col gap-2">
+          <div class="flex items-center justify-between">
+            <label class="text-xs font-bold uppercase tracking-wider text-pink-400">🎁 รายการของรางวัล (<span id="master-prizes-count">0</span>)</label>
+            <button id="btn-copy-master-prizes" class="text-xs px-2.5 py-1 rounded-lg bg-pink-500/20 hover:bg-pink-500/30 text-pink-400 font-semibold transition">
+              <i class="fa-solid fa-copy mr-1"></i>คัดลอก
+            </button>
+          </div>
+          <textarea id="textarea-master-prizes" rows="10" class="w-full rounded-xl bg-slate-500/15 border border-slate-500/30 p-3 text-sm leading-relaxed focus:outline-none focus:border-pink-400"></textarea>
+        </div>
+      </div>
+
+      <div class="pt-3 border-t border-slate-500/20 flex items-center justify-end gap-2">
+        <button id="btn-save-master" class="px-5 py-2.5 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 text-white text-sm font-bold shadow transition">
+          <i class="fa-solid fa-floppy-disk mr-1.5"></i>บันทึกคลังข้อมูลลงเครื่อง
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Hidden Single File Picker for binding individual cards -->
+  <input id="single-card-file-input" type="file" accept=".html,.htm" class="hidden" />
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-5 left-1/2 -translate-x-1/2 z-[70] flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    /*************************************************************************
+     * 1. DEFAULT GAMES CATALOG & LOCAL STORAGE STATE
+     *************************************************************************/
+    const STORAGE_KEY_GAMES = 'lucky_draw_3d_hub_games_v1';
+    const STORAGE_KEY_MASTER = 'lucky_draw_3d_hub_master_v1';
+
+    const DEFAULT_GAMES = [
+      {
+        id: 'chibi_prize_arcade_3d',
+        title: 'Chibi Prize Arcade 3D',
+        subtitle: 'ตู้คีบกาชาปอง & พลิงโกะสุ่มของรางวัล',
+        filename: 'chibi_prize_arcade_3d.html',
+        altFilenames: ['arcade-physics-draw-3d.html'],
+        icon: '🧸',
+        category: 'prize',
+        tags: ['prize', 'chibi', 'physics'],
+        gradient: 'from-pink-500 via-rose-400 to-amber-400',
+        badgeText: 'สุ่มของรางวัล • Chibi',
+        description: 'ตู้คีบกาชาปอง 3D และบอร์ดพลิงโกะสไตล์พาสเทลสดใส พร้อมมาสคอตน้องหมี-น้องกระต่าย Chibi เชียร์ข้างตู้ และเสียงประกาศของรางวัลภาษาไทย',
+        features: ['ตู้คีบกาชาปองฟิสิกส์จริง', 'บอร์ดพลิงโกะ 8 แถว', 'ฉากพาสเทล Chibi + เสียงปรบมือ']
+      },
+      {
+        id: 'last_one_standing_3d',
+        title: 'Last One Standing 3D',
+        subtitle: 'เกมสุ่มรายชื่อเอาชีวิตรอด 3 ธีม',
+        filename: 'last_one_standing_3d.html',
+        altFilenames: ['lucky-draw-3d.html'],
+        icon: '🛸',
+        category: 'name',
+        tags: ['name'],
+        gradient: 'from-emerald-500 via-teal-500 to-cyan-500',
+        badgeText: 'สุ่มรายชื่อ • เอาชีวิตรอด',
+        description: 'คัดออกผู้เข้าร่วมทีละกลุ่มจนเหลือผู้โชคดีคนสุดท้าย สลับได้ 3 ธีมสุดมันส์: UFO ดูดตัว, อุกกาบาตถล่ม และลานน้ำแข็งแตก พร้อมสโลว์โมชันบีบหัวใจ',
+        features: ['3 ธีม 3D: UFO / อุกกาบาต / น้ำแข็ง', 'จังหวะความลุ้น 3 ช่วง + Slow-Mo', 'Kill Feed & เสียงประกาศภาษาไทย']
+      },
+      {
+        id: 'physics_arcade_lucky_draw_3d',
+        title: 'Physics & Arcade Lucky Draw 3D',
+        subtitle: 'ตู้คีบกาชาปอง & พลิงโกะฟิสิกส์อาร์เคด',
+        filename: 'physics_arcade_lucky_draw_3d.html',
+        altFilenames: ['arcade-physics-draw-3d.html'],
+        icon: '🎰',
+        category: 'name',
+        tags: ['name', 'physics'],
+        gradient: 'from-violet-600 via-fuchsia-500 to-cyan-400',
+        badgeText: 'สุ่มรายชื่อ • ฟิสิกส์ 3D',
+        description: 'เกมสุ่มรายชื่อสไตล์ตู้เกมอาร์เคด 3D เห็นลูกบอลกลิ้งชนกันและกระเด้งผ่านหมุดตะปูด้วยฟิสิกส์จริง โปร่งใส ลุ้นสนุกทั้งฮอลล์',
+        features: ['เป่าลมคนลูกบอลในโหลแก้ว', 'แขนกลคีบแตกเฉลยชื่อ', 'ปล่อยลูกบอลพลิงโกะพร้อมกัน 1-3 ลูก']
+      },
+      {
+        id: 'the_great_race_3d',
+        title: 'The Great Race 3D (Chibi)',
+        subtitle: 'เกมแข่งขันเข้าเส้นชัย 4 สนาม Chibi',
+        filename: 'the_great_race_3d.html',
+        altFilenames: ['the-great-race-3d.html'],
+        icon: '🦆',
+        category: 'name',
+        tags: ['name', 'chibi'],
+        gradient: 'from-sky-500 via-indigo-500 to-amber-400',
+        badgeText: 'สุ่มรายชื่อ • แข่งขัน Chibi',
+        description: 'ปล่อยตัวละคร Chibi สุดน่ารัก (เป็ดลอยน้ำ, รถแข่ง, นักวิ่ง, ม้าแข่ง) ชิงเข้าเส้นชัย พร้อมไอเทมป่วนสนาม เทอร์โบ สะดุดหิน และพายุพัดพลิกล็อก!',
+        features: ['4 สนามแข่ง Chibi + อัฒจันทร์กองเชียร์', 'ปุ่มป่วนสนามสดสำหรับพิธีกร', 'ตารางผู้นำ Top 5 + Photo Finish']
+      }
+    ];
+
+    const DEFAULT_MASTER_NAMES = [
+      'สมชาย', 'มานี', 'เจี๊ยบ', 'ต้นกล้า', 'ใบบัว',
+      'ก้องภพ', 'แพรวา', 'บีม', 'น้ำฝน', 'ภูมิ',
+      'มะลิ', 'เต้', 'ข้าวฟ่าง', 'ปาล์ม', 'ออมสิน'
+    ].join('\n');
+
+    const DEFAULT_MASTER_PRIZES = [
+      'ตุ๊กตาหมี Chibi 🧸', 'บัตรกำนัล 500฿ 🎟️', 'หูฟังไร้สาย 🎧',
+      'แก้วเก็บความเย็น 🥤', 'พัดลมพกพา 🌀', 'พาวเวอร์แบงค์ 🔋',
+      'ลำโพงบลูทูธ 🔊', 'คูปองกาแฟ ☕', 'หมอนผ้าห่มนุ่มนิ่ม 🛏️',
+      'รางวัลใหญ่สุดพิเศษ 👑'
+    ].join('\n');
+
+    const hubState = {
+      games: [],
+      blobUrls: {}, // gameId -> { url, loadedFileName }
+      activeFilter: 'all',
+      searchQuery: '',
+      theme: 'dark', // 'dark' | 'pastel'
+      bindingGameId: null,
+      currentPlayingUrl: null
+    };
+
+    /*************************************************************************
+     * 2. HELPERS & TOAST
+     *************************************************************************/
+    function escapeHTML(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const styles = {
+        info: 'border-sky-400/60 text-sky-400',
+        success: 'border-emerald-400/60 text-emerald-400',
+        warning: 'border-amber-400/60 text-amber-400',
+        error: 'border-rose-400/60 text-rose-400'
+      };
+      const toast = document.createElement('div');
+      toast.className = `glass-card rounded-full px-5 py-2.5 text-xs sm:text-sm font-bold shadow-xl transition-all duration-300 ${styles[type] || styles.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-10px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 2800);
+    }
+
+    function loadGamesFromStorage() {
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_GAMES);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (Array.isArray(parsed) && parsed.length > 0) {
+            hubState.games = parsed;
+            return;
+          }
+        }
+      } catch (e) {}
+      hubState.games = JSON.parse(JSON.stringify(DEFAULT_GAMES));
+    }
+
+    function saveGamesToStorage() {
+      try {
+        localStorage.setItem(STORAGE_KEY_GAMES, JSON.stringify(hubState.games));
+      } catch (e) {}
+    }
+
+    /*************************************************************************
+     * 3. RENDER GAME CARDS
+     *************************************************************************/
+    function renderGames() {
+      const grid = document.getElementById('games-grid');
+      const countBadge = document.getElementById('hub-count-badge');
+      if (!grid) return;
+
+      const q = hubState.searchQuery.trim().toLowerCase();
+      const filtered = hubState.games.filter(g => {
+        const matchFilter = hubState.activeFilter === 'all' || (g.tags && g.tags.includes(hubState.activeFilter)) || g.category === hubState.activeFilter;
+        const matchSearch = !q ||
+          g.title.toLowerCase().includes(q) ||
+          (g.subtitle || '').toLowerCase().includes(q) ||
+          (g.filename || '').toLowerCase().includes(q) ||
+          (g.description || '').toLowerCase().includes(q);
+        return matchFilter && matchSearch;
+      });
+
+      if (countBadge) countBadge.textContent = `${hubState.games.length} เกมในศูนย์รวม`;
+
+      if (filtered.length === 0) {
+        grid.innerHTML = `
+          <div class="col-span-full glass-card rounded-3xl p-10 text-center">
+            <div class="text-4xl mb-2">🔍</div>
+            <div class="font-display font-bold text-lg">ไม่พบเกมที่ตรงกับการค้นหา</div>
+            <p class="text-xs opacity-70 mt-1">ลองเปลี่ยนคำค้นหาหรือเลือกหมวดหมู่ "ทั้งหมด"</p>
+          </div>
+        `;
+        return;
+      }
+
+      grid.innerHTML = filtered.map(g => {
+        const bound = hubState.blobUrls[g.id];
+        const statusBadge = bound
+          ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/20 text-emerald-400 border border-emerald-400/40"><i class="fa-solid fa-link"></i> แนบไฟล์แล้ว (${escapeHTML(bound.loadedFileName)})</span>`
+          : `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full text-[11px] font-mono bg-slate-500/20 opacity-80"><i class="fa-regular fa-file-code"></i> ${escapeHTML(g.filename)}</span>`;
+
+        const featureHtml = (g.features || []).map(f => `
+          <span class="text-[11px] px-2.5 py-1 rounded-lg bg-slate-500/15 border border-slate-500/20 font-medium">✨ ${escapeHTML(f)}</span>
+        `).join('');
+
+        return `
+          <article data-game-id="${escapeHTML(g.id)}" class="game-card glass-card rounded-3xl overflow-hidden flex flex-col">
+            <!-- Top Gradient Banner -->
+            <div class="relative h-28 sm:h-32 bg-gradient-to-r ${g.gradient || 'from-indigo-500 to-purple-500'} p-4 sm:p-5 flex items-end justify-between overflow-hidden">
+              <div class="absolute -right-5 -top-6 text-8xl opacity-20 select-none pointer-events-none">${escapeHTML(g.icon)}</div>
+              <div class="flex items-center gap-3.5 relative z-10">
+                <div class="w-14 h-14 sm:w-16 sm:h-16 rounded-2xl bg-white/20 backdrop-blur-md border border-white/40 flex items-center justify-center text-3xl sm:text-4xl shadow-lg">
+                  ${escapeHTML(g.icon)}
+                </div>
+                <div class="text-white">
+                  <span class="inline-block text-[10px] sm:text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-black/25 backdrop-blur-xs mb-1">
+                    ${escapeHTML(g.badgeText || (g.category === 'prize' ? 'สุ่มของรางวัล' : 'สุ่มรายชื่อ'))}
+                  </span>
+                  <h2 class="font-display font-black text-xl sm:text-2xl leading-tight drop-shadow">${escapeHTML(g.title)}</h2>
+                  <p class="text-xs text-white/90 font-medium">${escapeHTML(g.subtitle || '')}</p>
+                </div>
+              </div>
+
+              <!-- Edit Card Button -->
+              <button data-action="edit" data-id="${escapeHTML(g.id)}" title="แก้ไขชื่อไฟล์และข้อมูลเกม" class="relative z-10 w-9 h-9 rounded-xl bg-black/25 hover:bg-black/45 text-white flex items-center justify-center transition">
+                <i class="fa-solid fa-pen text-xs"></i>
+              </button>
+            </div>
+
+            <!-- Card Body -->
+            <div class="p-4 sm:p-5 flex-1 flex flex-col justify-between gap-4">
+              <div class="space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  ${statusBadge}
+                </div>
+                <p class="text-xs sm:text-sm opacity-80 leading-relaxed">${escapeHTML(g.description || '')}</p>
+                <div class="flex flex-wrap gap-1.5">
+                  ${featureHtml}
+                </div>
+              </div>
+
+              <!-- Action Buttons Row -->
+              <div class="pt-3 border-t border-slate-500/20 flex flex-wrap items-center gap-2">
+                <button data-action="launch" data-id="${escapeHTML(g.id)}" class="flex-1 min-w-[140px] py-2.5 px-4 rounded-2xl bg-gradient-to-r ${g.gradient || 'from-pink-500 to-purple-500'} hover:opacity-95 text-white font-display font-bold text-sm sm:text-base shadow-md flex items-center justify-center gap-2 transition active:scale-95">
+                  <i class="fa-solid fa-play"></i>
+                  <span>เปิดเล่นเต็มจอ</span>
+                </button>
+
+                <button data-action="newtab" data-id="${escapeHTML(g.id)}" title="เปิดในแท็บใหม่" class="py-2.5 px-3.5 rounded-2xl bg-sky-500/15 hover:bg-sky-500/25 border border-sky-400/35 text-sky-400 font-semibold text-xs sm:text-sm flex items-center gap-1.5 transition active:scale-95">
+                  <i class="fa-solid fa-arrow-up-right-from-square"></i>
+                  <span class="hidden sm:inline">แท็บใหม่</span>
+                </button>
+
+                <button data-action="bind" data-id="${escapeHTML(g.id)}" title="เลือกไฟล์ .html จากเครื่องเพื่อผูกกับการ์ดนี้" class="py-2.5 px-3.5 rounded-2xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/35 text-amber-400 font-semibold text-xs sm:text-sm flex items-center gap-1.5 transition active:scale-95">
+                  <i class="fa-solid fa-file-arrow-up"></i>
+                  <span>แนบไฟล์</span>
+                </button>
+              </div>
+            </div>
+          </article>
+        `;
+      }).join('');
+
+      // Attach drag-and-drop listeners per card
+      grid.querySelectorAll('article[data-game-id]').forEach(cardEl => {
+        const gameId = cardEl.getAttribute('data-game-id');
+        cardEl.addEventListener('dragover', e => {
+          e.preventDefault();
+          cardEl.classList.add('drop-active');
+        });
+        cardEl.addEventListener('dragleave', () => cardEl.classList.remove('drop-active'));
+        cardEl.addEventListener('drop', e => {
+          e.preventDefault();
+          cardEl.classList.remove('drop-active');
+          const file = e.dataTransfer.files && e.dataTransfer.files[0];
+          if (file) bindFileToGame(gameId, file);
+        });
+      });
+    }
+
+    /*************************************************************************
+     * 4. FILE BINDING & FULLSCREEN STAGE LAUNCHER
+     *************************************************************************/
+    function bindFileToGame(gameId, file) {
+      if (!file.name.toLowerCase().endsWith('.html') && !file.name.toLowerCase().endsWith('.htm')) {
+        showToast('กรุณาเลือกไฟล์นามสกุล .html เท่านั้น', 'warning');
+        return;
+      }
+      if (hubState.blobUrls[gameId] && hubState.blobUrls[gameId].url) {
+        try { URL.revokeObjectURL(hubState.blobUrls[gameId].url); } catch (e) {}
+      }
+      const url = URL.createObjectURL(file);
+      hubState.blobUrls[gameId] = { url, loadedFileName: file.name };
+      const game = hubState.games.find(g => g.id === gameId);
+      if (game) {
+        game.filename = file.name;
+        saveGamesToStorage();
+      }
+      renderGames();
+      showToast(`เชื่อมต่อไฟล์ "${file.name}" สำเร็จ! พร้อมเปิดเล่นทันที`, 'success');
+    }
+
+    function autoMatchBulkFiles(fileList) {
+      let matchedCount = 0;
+      Array.from(fileList).forEach(file => {
+        const lower = file.name.toLowerCase();
+        if (!lower.endsWith('.html') && !lower.endsWith('.htm')) return;
+
+        // Try matching by id, filename, or altFilenames
+        let target = hubState.games.find(g =>
+          g.filename.toLowerCase() === lower ||
+          (g.altFilenames || []).some(alt => alt.toLowerCase() === lower) ||
+          lower.includes(g.id.toLowerCase())
+        );
+
+        // Fuzzy keyword fallback
+        if (!target) {
+          if (lower.includes('chibi') || lower.includes('prize')) {
+            target = hubState.games.find(g => g.id === 'chibi_prize_arcade_3d');
+          } else if (lower.includes('standing') || lower.includes('lucky-draw')) {
+            target = hubState.games.find(g => g.id === 'last_one_standing_3d');
+          } else if (lower.includes('race')) {
+            target = hubState.games.find(g => g.id === 'the_great_race_3d');
+          } else if (lower.includes('arcade') || lower.includes('physics') || lower.includes('plinko')) {
+            target = hubState.games.find(g => g.id === 'physics_arcade_lucky_draw_3d');
+          }
+        }
+
+        if (target) {
+          bindFileToGame(target.id, file);
+          matchedCount++;
+        } else {
+          // Create a new card automatically for unrecognized HTML files
+          const newId = 'custom_' + Date.now() + '_' + Math.floor(Math.random() * 999);
+          hubState.games.push({
+            id: newId,
+            title: file.name.replace(/\.html?$/i, ''),
+            subtitle: 'เกมที่นำเข้าเพิ่มเติม',
+            filename: file.name,
+            icon: '🎮',
+            category: 'name',
+            tags: ['name'],
+            gradient: 'from-blue-500 to-purple-600',
+            badgeText: 'ไฟล์นำเข้า',
+            description: `ไฟล์เกม HTML ที่นำเข้าจากเครื่อง (${file.name})`,
+            features: ['พร้อมเปิดเล่นเต็มจอ']
+          });
+          bindFileToGame(newId, file);
+          matchedCount++;
+        }
+      });
+
+      if (matchedCount > 0) {
+        saveGamesToStorage();
+        renderGames();
+        showToast(`เชื่อมต่อไฟล์เกมสำเร็จ ${matchedCount} ไฟล์!`, 'success');
+      }
+    }
+
+    function getGameLaunchUrl(game) {
+      const bound = hubState.blobUrls[game.id];
+      return bound ? bound.url : game.filename;
+    }
+
+    function launchGameInModal(gameId) {
+      const game = hubState.games.find(g => g.id === gameId);
+      if (!game) return;
+      const url = getGameLaunchUrl(game);
+      hubState.currentPlayingUrl = url;
+
+      document.getElementById('player-icon').textContent = game.icon || '🎮';
+      document.getElementById('player-title').textContent = game.title;
+      document.getElementById('player-file-label').textContent = hubState.blobUrls[game.id]
+        ? `ไฟล์จากเครื่อง: ${hubState.blobUrls[game.id].loadedFileName}`
+        : `เส้นทางไฟล์: ${game.filename}`;
+
+      const iframe = document.getElementById('player-iframe');
+      iframe.src = url;
+
+      const modal = document.getElementById('player-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closePlayerModal() {
+      const modal = document.getElementById('player-modal');
+      const iframe = document.getElementById('player-iframe');
+      iframe.src = 'about:blank';
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    /*************************************************************************
+     * 5. THREE.JS FLOATING AMBIENT 3D BACKGROUND
+     *************************************************************************/
+    let bgScene, bgCamera, bgRenderer, bgObjects = [];
+    let bgClock = new THREE.Clock();
+
+    function initThreeBackground() {
+      const container = document.getElementById('bg-canvas-container');
+      bgScene = new THREE.Scene();
+      bgCamera = new THREE.PerspectiveCamera(50, window.innerWidth / window.innerHeight, 0.1, 120);
+      bgCamera.position.z = 26;
+
+      bgRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+      bgRenderer.setSize(window.innerWidth, window.innerHeight);
+      bgRenderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
+      container.innerHTML = '';
+      container.appendChild(bgRenderer.domElement);
+
+      bgScene.add(new THREE.AmbientLight(0xffffff, 0.7));
+      const dLight = new THREE.DirectionalLight(0xffffff, 0.8);
+      dLight.position.set(10, 15, 15);
+      bgScene.add(dLight);
+
+      const colors = [0xf472b6, 0x38bdf8, 0xfbbf24, 0x34d399, 0xa78bfa];
+      const geos = [
+        new THREE.OctahedronGeometry(1.0, 0),
+        new THREE.IcosahedronGeometry(0.95, 0),
+        new THREE.TorusGeometry(0.85, 0.28, 10, 20),
+        new THREE.SphereGeometry(0.78, 14, 12)
+      ];
+
+      for (let i = 0; i < 24; i++) {
+        const mat = new THREE.MeshStandardMaterial({
+          color: colors[i % colors.length],
+          roughness: 0.3,
+          metalness: 0.25,
+          transparent: true,
+          opacity: 0.55
+        });
+        const mesh = new THREE.Mesh(geos[i % geos.length], mat);
+        mesh.position.set(
+          (Math.random() - 0.5) * 46,
+          (Math.random() - 0.5) * 28,
+          -12 + (Math.random() - 0.5) * 14
+        );
+        mesh.scale.setScalar(0.55 + Math.random() * 0.9);
+        mesh.userData = {
+          baseY: mesh.position.y,
+          speedY: 0.4 + Math.random() * 0.8,
+          rotX: (Math.random() - 0.5) * 0.8,
+          rotY: (Math.random() - 0.5) * 0.8,
+          phase: Math.random() * Math.PI * 2
+        };
+        bgScene.add(mesh);
+        bgObjects.push(mesh);
+      }
+
+      window.addEventListener('resize', () => {
+        bgCamera.aspect = window.innerWidth / window.innerHeight;
+        bgCamera.updateProjectionMatrix();
+        bgRenderer.setSize(window.innerWidth, window.innerHeight);
+      });
+    }
+
+    function animateBackground() {
+      requestAnimationFrame(animateBackground);
+      const dt = Math.min(0.05, bgClock.getDelta());
+      const t = bgClock.elapsedTime;
+      for (const obj of bgObjects) {
+        obj.rotation.x += obj.userData.rotX * dt;
+        obj.rotation.y += obj.userData.rotY * dt;
+        obj.position.y = obj.userData.baseY + Math.sin(t * obj.userData.speedY + obj.userData.phase) * 1.1;
+      }
+      bgRenderer.render(bgScene, bgCamera);
+    }
+
+    /*************************************************************************
+     * 6. MASTER ROSTER / PRIZE CLIPBOARD & MODAL EVENTS
+     *************************************************************************/
+    function loadMasterLists() {
+      let names = DEFAULT_MASTER_NAMES;
+      let prizes = DEFAULT_MASTER_PRIZES;
+      try {
+        const raw = localStorage.getItem(STORAGE_KEY_MASTER);
+        if (raw) {
+          const parsed = JSON.parse(raw);
+          if (parsed.names) names = parsed.names;
+          if (parsed.prizes) prizes = parsed.prizes;
+        }
+      } catch (e) {}
+      document.getElementById('textarea-master-names').value = names;
+      document.getElementById('textarea-master-prizes').value = prizes;
+      updateMasterCounts();
+    }
+
+    function updateMasterCounts() {
+      const nCount = document.getElementById('textarea-master-names').value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean).length;
+      const pCount = document.getElementById('textarea-master-prizes').value.split(/[\n,]+/).map(s => s.trim()).filter(Boolean).length;
+      document.getElementById('master-names-count').textContent = nCount;
+      document.getElementById('master-prizes-count').textContent = pCount;
+    }
+
+    function copyTextSafe(text, label) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast(`คัดลอก${label}เรียบร้อยแล้ว!`, 'success');
+      } catch (e) {
+        showToast('ไม่สามารถคัดลอกได้', 'error');
+      }
+      document.body.removeChild(ta);
+    }
+
+    function openEditModal(game = null) {
+      document.getElementById('edit-modal-title').textContent = game ? 'แก้ไขข้อมูลไฟล์เกม' : 'เพิ่มไฟล์เกมใหม่เข้าศูนย์รวม';
+      document.getElementById('edit-game-id').value = game ? game.id : '';
+      document.getElementById('edit-icon').value = game ? (game.icon || '🎮') : '🎲';
+      document.getElementById('edit-title').value = game ? game.title : '';
+      document.getElementById('edit-filename').value = game ? game.filename : '';
+      document.getElementById('edit-category').value = game ? (game.category || 'name') : 'name';
+      document.getElementById('edit-desc').value = game ? (game.description || '') : '';
+
+      const modal = document.getElementById('edit-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeEditModal() {
+      const modal = document.getElementById('edit-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function setupEvents() {
+      // Filter Bar
+      const filterBtns = document.querySelectorAll('#filter-bar button[data-filter]');
+      filterBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          hubState.activeFilter = btn.getAttribute('data-filter');
+          filterBtns.forEach(b => b.classList.remove('active'));
+          btn.classList.add('active');
+          renderGames();
+        });
+      });
+
+      // Search Input
+      document.getElementById('input-search').addEventListener('input', e => {
+        hubState.searchQuery = e.target.value;
+        renderGames();
+      });
+
+      // Theme Toggle (Dark Stage <-> Pastel Chibi)
+      document.getElementById('btn-toggle-theme').addEventListener('click', () => {
+        hubState.theme = hubState.theme === 'dark' ? 'pastel' : 'dark';
+        document.body.classList.toggle('theme-dark', hubState.theme === 'dark');
+        document.body.classList.toggle('theme-pastel', hubState.theme === 'pastel');
+        document.getElementById('theme-icon').className = hubState.theme === 'dark' ? 'fa-solid fa-sun' : 'fa-solid fa-moon';
+        document.getElementById('theme-label').textContent = hubState.theme === 'dark' ? 'ธีม Chibi' : 'ธีมมืด';
+      });
+
+      // Fullscreen
+      document.getElementById('btn-fullscreen').addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        }
+      });
+
+      // Delegated Card Button Actions
+      document.getElementById('games-grid').addEventListener('click', e => {
+        const btn = e.target.closest('button[data-action]');
+        if (!btn) return;
+        const action = btn.getAttribute('data-action');
+        const id = btn.getAttribute('data-id');
+        const game = hubState.games.find(g => g.id === id);
+        if (!game) return;
+
+        if (action === 'launch') {
+          launchGameInModal(id);
+        } else if (action === 'newtab') {
+          window.open(getGameLaunchUrl(game), '_blank', 'noopener');
+        } else if (action === 'bind') {
+          hubState.bindingGameId = id;
+          document.getElementById('single-card-file-input').click();
+        } else if (action === 'edit') {
+          openEditModal(game);
+        }
+      });
+
+      // Single Card File Input
+      document.getElementById('single-card-file-input').addEventListener('change', e => {
+        const file = e.target.files && e.target.files[0];
+        if (file && hubState.bindingGameId) {
+          bindFileToGame(hubState.bindingGameId, file);
+        }
+        e.target.value = '';
+      });
+
+      // Bulk File Input
+      document.getElementById('bulk-file-input').addEventListener('change', e => {
+        if (e.target.files && e.target.files.length > 0) {
+          autoMatchBulkFiles(e.target.files);
+        }
+        e.target.value = '';
+      });
+
+      // Player Modal Controls
+      document.getElementById('btn-player-close').addEventListener('click', closePlayerModal);
+      document.getElementById('btn-player-reload').addEventListener('click', () => {
+        const iframe = document.getElementById('player-iframe');
+        if (hubState.currentPlayingUrl) iframe.src = hubState.currentPlayingUrl;
+      });
+      document.getElementById('btn-player-newtab').addEventListener('click', () => {
+        if (hubState.currentPlayingUrl) window.open(hubState.currentPlayingUrl, '_blank', 'noopener');
+      });
+
+      // Add / Edit Game Modal
+      document.getElementById('btn-add-game').addEventListener('click', () => openEditModal(null));
+      document.getElementById('btn-close-edit').addEventListener('click', closeEditModal);
+      document.getElementById('btn-cancel-edit').addEventListener('click', closeEditModal);
+      document.getElementById('btn-save-edit').addEventListener('click', () => {
+        const id = document.getElementById('edit-game-id').value;
+        const icon = document.getElementById('edit-icon').value.trim() || '🎮';
+        const title = document.getElementById('edit-title').value.trim();
+        const filename = document.getElementById('edit-filename').value.trim();
+        const category = document.getElementById('edit-category').value;
+        const desc = document.getElementById('edit-desc').value.trim();
+
+        if (!title || !filename) {
+          showToast('กรุณากรอกชื่อเกมและชื่อไฟล์ HTML ให้ครบ', 'warning');
+          return;
+        }
+
+        if (id) {
+          const existing = hubState.games.find(g => g.id === id);
+          if (existing) {
+            existing.icon = icon;
+            existing.title = title;
+            existing.filename = filename;
+            existing.category = category;
+            existing.description = desc;
+          }
+          showToast('อัปเดตข้อมูลเกมแล้ว!', 'success');
+        } else {
+          hubState.games.push({
+            id: 'custom_' + Date.now(),
+            title,
+            subtitle: category === 'prize' ? 'เกมสุ่มของรางวัล' : 'เกมสุ่มรายชื่อ',
+            filename,
+            icon,
+            category,
+            tags: [category],
+            gradient: category === 'prize' ? 'from-pink-500 to-amber-400' : 'from-sky-500 to-indigo-500',
+            badgeText: category === 'prize' ? 'สุ่มของรางวัล' : 'สุ่มรายชื่อ',
+            description: desc || 'เกมสุ่มกิจกรรม 3D',
+            features: ['พร้อมเปิดเล่นเต็มจอ']
+          });
+          showToast('เพิ่มเกมใหม่เข้าศูนย์รวมแล้ว!', 'success');
+        }
+        saveGamesToStorage();
+        renderGames();
+        closeEditModal();
+      });
+
+      // Master Clipboard Modal
+      const masterModal = document.getElementById('master-modal');
+      document.getElementById('btn-open-master-list').addEventListener('click', () => {
+        loadMasterLists();
+        masterModal.classList.remove('hidden');
+        masterModal.classList.add('flex');
+      });
+      document.getElementById('btn-close-master').addEventListener('click', () => {
+        masterModal.classList.add('hidden');
+        masterModal.classList.remove('flex');
+      });
+      document.getElementById('textarea-master-names').addEventListener('input', updateMasterCounts);
+      document.getElementById('textarea-master-prizes').addEventListener('input', updateMasterCounts);
+      document.getElementById('btn-copy-master-names').addEventListener('click', () => {
+        copyTextSafe(document.getElementById('textarea-master-names').value, 'รายชื่อผู้เข้าร่วม');
+      });
+      document.getElementById('btn-copy-master-prizes').addEventListener('click', () => {
+        copyTextSafe(document.getElementById('textarea-master-prizes').value, 'รายการของรางวัล');
+      });
+      document.getElementById('btn-save-master').addEventListener('click', () => {
+        try {
+          localStorage.setItem(STORAGE_KEY_MASTER, JSON.stringify({
+            names: document.getElementById('textarea-master-names').value,
+            prizes: document.getElementById('textarea-master-prizes').value
+          }));
+          showToast('บันทึกคลังรายชื่อและของรางวัลแล้ว!', 'success');
+          masterModal.classList.add('hidden');
+          masterModal.classList.remove('flex');
+        } catch (e) {}
+      });
+
+      // Reset Hub
+      document.getElementById('btn-reset-hub').addEventListener('click', () => {
+        hubState.games = JSON.parse(JSON.stringify(DEFAULT_GAMES));
+        saveGamesToStorage();
+        renderGames();
+        showToast('รีเซ็ตรายการเกมเป็นค่าเริ่มต้นแล้ว', 'info');
+      });
+    }
+
+    /*************************************************************************
+     * 7. BOOTSTRAP
+     *************************************************************************/
+    window.onload = function () {
+      try {
+        loadGamesFromStorage();
+        renderGames();
+        setupEvents();
+        initThreeBackground();
+        animateBackground();
+      } catch (err) {
+        console.error('Hub init error:', err);
+      }
+    };
+  </script>
+</body>
+</html>

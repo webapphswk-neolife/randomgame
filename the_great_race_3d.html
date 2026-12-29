@@ -1,0 +1,3090 @@
+<!DOCTYPE html>
+<html lang="th">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>The Great Race 3D — เกมสุ่มรายชื่อแข่งขันเข้าเส้นชัย</title>
+
+  <!-- Google Fonts: Prompt & Kanit -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Kanit:wght@500;700;800;900&family=Prompt:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Font Awesome Icons -->
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+
+  <!-- Three.js r128 -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+
+  <style>
+    * {
+      box-sizing: border-box;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    body {
+      margin: 0;
+      padding: 0;
+      overflow: hidden;
+      background-color: #070b14;
+      font-family: 'Prompt', sans-serif;
+      color: #f8fafc;
+    }
+
+    .font-display {
+      font-family: 'Kanit', sans-serif;
+    }
+
+    /* Fullscreen 3D Canvas */
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+      cursor: grab;
+    }
+    #canvas-container:active {
+      cursor: grabbing;
+    }
+    #canvas-container canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+    }
+
+    /* Glassmorphism UI */
+    .glass-panel {
+      background: rgba(12, 18, 34, 0.74);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.45);
+    }
+
+    .glass-pill {
+      background: rgba(15, 23, 42, 0.72);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border: 1px solid rgba(255, 255, 255, 0.16);
+    }
+
+    /* Primary Race Start Button */
+    .btn-race-start {
+      background: linear-gradient(135deg, #10b981 0%, #0ea5e9 50%, #6366f1 100%);
+      box-shadow: 0 0 28px rgba(14, 165, 233, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.4);
+      transition: all 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .btn-race-start:hover:not(:disabled) {
+      transform: translateY(-2px) scale(1.03);
+      box-shadow: 0 0 40px rgba(16, 185, 129, 0.75), inset 0 1px 2px rgba(255, 255, 255, 0.5);
+    }
+    .btn-race-start:active:not(:disabled) {
+      transform: translateY(1px) scale(0.98);
+    }
+    .btn-race-start:disabled {
+      opacity: 0.5;
+      cursor: not-allowed;
+      filter: grayscale(0.4);
+    }
+
+    /* Theme Pill Active States */
+    .theme-btn {
+      transition: all 0.22s ease;
+    }
+    .theme-btn.active-duck {
+      background: linear-gradient(135deg, rgba(14, 165, 233, 0.38), rgba(250, 204, 21, 0.35));
+      border-color: #38bdf8;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.45);
+      color: #f0f9ff;
+    }
+    .theme-btn.active-car {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.38), rgba(249, 115, 22, 0.35));
+      border-color: #fb7185;
+      box-shadow: 0 0 18px rgba(251, 113, 133, 0.45);
+      color: #fff1f2;
+    }
+    .theme-btn.active-runner {
+      background: linear-gradient(135deg, rgba(245, 158, 11, 0.38), rgba(236, 72, 153, 0.35));
+      border-color: #fbbf24;
+      box-shadow: 0 0 18px rgba(251, 191, 36, 0.45);
+      color: #fffbeb;
+    }
+    .theme-btn.active-horse {
+      background: linear-gradient(135deg, rgba(16, 185, 129, 0.38), rgba(132, 204, 22, 0.35));
+      border-color: #34d399;
+      box-shadow: 0 0 18px rgba(52, 211, 153, 0.45);
+      color: #ecfdf5;
+    }
+
+    /* Photo Finish Overlay */
+    #photofinish-overlay {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 5;
+      opacity: 0;
+      transition: opacity 0.35s ease;
+      background: radial-gradient(circle at center, transparent 48%, rgba(245, 158, 11, 0.32) 100%);
+    }
+    #photofinish-overlay.active {
+      opacity: 1;
+      animation: photoPulse 0.65s infinite ease-in-out;
+    }
+    @keyframes photoPulse {
+      0%, 100% { box-shadow: inset 0 0 70px rgba(245, 158, 11, 0.35); }
+      50% { box-shadow: inset 0 0 130px rgba(239, 68, 68, 0.65); }
+    }
+
+    /* Countdown Overlay */
+    @keyframes countPop {
+      0% { opacity: 0; transform: scale(2.1); }
+      30% { opacity: 1; transform: scale(0.95); }
+      85% { opacity: 1; transform: scale(1.02); }
+      100% { opacity: 0; transform: scale(0.7); }
+    }
+    .countdown-pop {
+      animation: countPop 0.78s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Event Feed Animations */
+    @keyframes slideInLeft {
+      from { opacity: 0; transform: translateX(-24px); }
+      to { opacity: 1; transform: translateX(0); }
+    }
+    .event-feed-item {
+      animation: slideInLeft 0.28s ease forwards;
+    }
+
+    /* Winner Modal Pop */
+    @keyframes winnerPop {
+      0% { opacity: 0; transform: scale(0.82) translateY(20px); }
+      100% { opacity: 1; transform: scale(1) translateY(0); }
+    }
+    .winner-card-anim {
+      animation: winnerPop 0.42s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+    }
+
+    /* Confetti Canvas */
+    #confetti-canvas {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 45;
+    }
+
+    /* Custom Scrollbar */
+    ::-webkit-scrollbar { width: 6px; height: 6px; }
+    ::-webkit-scrollbar-track { background: rgba(15, 23, 42, 0.4); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb { background: rgba(148, 163, 184, 0.4); border-radius: 99px; }
+    ::-webkit-scrollbar-thumb:hover { background: rgba(148, 163, 184, 0.7); }
+
+    input, textarea {
+      user-select: text;
+      -webkit-user-select: text;
+    }
+  </style>
+</head>
+<body>
+  <!-- 3D Race Canvas -->
+  <div id="canvas-container"></div>
+
+  <!-- Photo Finish Vignette -->
+  <div id="photofinish-overlay"></div>
+
+  <!-- Confetti Canvas -->
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- Center Countdown Banner (3, 2, 1, GO!) -->
+  <div id="countdown-overlay" class="fixed inset-0 z-30 pointer-events-none hidden items-center justify-center">
+    <div id="countdown-text" class="font-display font-black text-8xl sm:text-9xl text-amber-300 drop-shadow-[0_0_45px_rgba(245,158,11,0.9)]">
+      3
+    </div>
+  </div>
+
+  <!-- ==================== TOP HUD ==================== -->
+  <header class="fixed top-0 left-0 right-0 z-20 p-3 sm:p-4 flex items-start justify-between gap-3 pointer-events-none">
+    <!-- Left: Prize Info & Live Top 5 Leaderboard -->
+    <div class="flex flex-col gap-2 pointer-events-auto max-w-[46%] sm:max-w-xs">
+      <div class="glass-panel rounded-2xl px-3.5 py-2.5 flex items-center gap-3">
+        <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-amber-400 to-orange-600 flex items-center justify-center text-white text-lg shadow-lg shrink-0">
+          <i class="fa-solid fa-flag-checkered"></i>
+        </div>
+        <div class="min-w-0">
+          <div class="text-[10px] sm:text-[11px] uppercase tracking-wider text-amber-300 font-semibold">THE GREAT RACE • ชิงรางวัล</div>
+          <div id="hud-prize-name" class="font-display font-bold text-sm sm:text-lg text-white truncate">
+            รางวัลใหญ่ประจำงาน 🏆
+          </div>
+        </div>
+      </div>
+
+      <!-- Live Leaderboard (Top 5) -->
+      <div id="leaderboard-panel" class="glass-panel rounded-2xl p-3 w-52 sm:w-64">
+        <div class="flex items-center justify-between text-[11px] font-display font-bold uppercase tracking-wider text-sky-300 mb-2">
+          <span><i class="fa-solid fa-ranking-star mr-1"></i> ผู้นำล่าสุด (TOP 5)</span>
+          <span id="hud-racers-count" class="text-slate-300">25 คน</span>
+        </div>
+        <div id="leaderboard-list" class="space-y-1 text-xs sm:text-sm">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+    </div>
+
+    <!-- Center: Race Progress Bar & Photo Finish Badge -->
+    <div class="hidden md:flex flex-col items-center gap-2 pointer-events-auto flex-1 max-w-md mx-2">
+      <div class="glass-panel rounded-2xl px-4 py-2.5 w-full">
+        <div class="flex items-center justify-between text-[11px] font-semibold text-slate-300 mb-1.5">
+          <span>🚦 จุดปล่อยตัว</span>
+          <span id="hud-progress-label" class="text-amber-300 font-display font-bold">พร้อมปล่อยตัว</span>
+          <span>🏁 เส้นชัย</span>
+        </div>
+        <div class="relative h-3 rounded-full bg-slate-800/90 border border-white/10 overflow-hidden">
+          <div id="hud-progress-fill" class="h-full rounded-full bg-gradient-to-r from-emerald-400 via-sky-400 to-amber-400 transition-all duration-150" style="width: 0%;"></div>
+        </div>
+      </div>
+
+      <div id="hud-phase-badge" class="hidden glass-pill rounded-full px-4 py-1 text-xs font-bold text-amber-200 border-amber-400/50 flex items-center gap-2">
+        <span class="w-2 h-2 rounded-full bg-amber-400 animate-ping"></span>
+        <span id="hud-phase-text">กำลังแข่งขัน...</span>
+      </div>
+    </div>
+
+    <!-- Right: Controls & Camera Toggle -->
+    <div class="flex flex-col items-end gap-2 pointer-events-auto">
+      <div class="flex items-center gap-2">
+        <!-- Winner Target Counter -->
+        <div class="glass-panel rounded-2xl px-3.5 py-2 flex items-center gap-2.5">
+          <div class="text-right">
+            <div class="text-[10px] uppercase tracking-widest text-amber-300 font-bold">เข้าเส้นชัย</div>
+            <div class="font-display font-black text-lg sm:text-2xl leading-none text-white">
+              <span id="hud-finished-count" class="text-emerald-400">0</span>
+              <span class="text-slate-400 text-xs sm:text-base font-semibold">/ <span id="hud-target-winners">1</span></span>
+            </div>
+          </div>
+          <div class="w-9 h-9 rounded-xl bg-amber-500/20 border border-amber-400/40 flex items-center justify-center text-amber-300">
+            <i class="fa-solid fa-trophy"></i>
+          </div>
+        </div>
+
+        <!-- Settings Drawer Toggle -->
+        <button id="btn-open-settings" title="ตั้งค่าเวทีและรายชื่อ" class="glass-panel hover:bg-white/15 active:scale-95 transition rounded-2xl w-12 h-12 sm:w-13 sm:h-13 flex items-center justify-center text-white text-lg">
+          <i class="fa-solid fa-sliders"></i>
+        </button>
+      </div>
+
+      <!-- Mini Audio / Camera / Fullscreen Controls -->
+      <div class="flex items-center gap-1.5">
+        <button id="btn-toggle-cam" title="สลับมุมกล้อง (ตามผู้นำ / มุมกว้าง)" class="glass-pill hover:bg-white/15 transition rounded-xl px-2.5 py-1.5 text-xs font-medium text-amber-300 flex items-center gap-1.5">
+          <i class="fa-solid fa-video"></i>
+          <span id="label-cam-mode" class="hidden sm:inline">ตามผู้นำ</span>
+        </button>
+        <button id="btn-toggle-sfx" title="เปิด/ปิดเสียงเอฟเฟกต์ (SFX)" class="glass-pill hover:bg-white/15 transition rounded-xl px-2.5 py-1.5 text-xs font-medium text-emerald-300 flex items-center gap-1.5">
+          <i class="fa-solid fa-volume-high"></i>
+          <span class="hidden sm:inline">SFX</span>
+        </button>
+        <button id="btn-toggle-tts" title="เปิด/ปิดเสียงประกาศชื่อ (TTS)" class="glass-pill hover:bg-white/15 transition rounded-xl px-2.5 py-1.5 text-xs font-medium text-sky-300 flex items-center gap-1.5">
+          <i class="fa-solid fa-microphone-lines"></i>
+          <span class="hidden sm:inline">ประกาศชื่อ</span>
+        </button>
+        <button id="btn-fullscreen" title="ขยายเต็มจอ (Fullscreen)" class="glass-pill hover:bg-white/15 transition rounded-xl px-2.5 py-1.5 text-xs font-medium text-slate-200 flex items-center gap-1.5">
+          <i class="fa-solid fa-expand"></i>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== LIVE EVENT FEED (Bottom Left) ==================== -->
+  <div id="event-feed" class="fixed bottom-28 sm:bottom-6 left-3 sm:left-4 z-20 flex flex-col gap-1.5 w-64 sm:w-80 pointer-events-none">
+    <!-- Dynamic boost / rock / storm notifications -->
+  </div>
+
+  <!-- ==================== STAGE CONTROLS (Bottom Center) ==================== -->
+  <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 flex flex-col items-center gap-2.5 w-[96vw] max-w-2xl pointer-events-none">
+    <!-- Theme Switcher Pills -->
+    <div id="theme-switcher" class="glass-panel rounded-full p-1.5 flex flex-wrap items-center justify-center gap-1 pointer-events-auto">
+      <button data-theme="duck" class="theme-btn active-duck rounded-full px-3 sm:px-3.5 py-1.5 text-xs sm:text-sm font-semibold border border-transparent flex items-center gap-1.5">
+        <span>🦆</span><span>เป็ดลอยน้ำ</span>
+      </button>
+      <button data-theme="car" class="theme-btn rounded-full px-3 sm:px-3.5 py-1.5 text-xs sm:text-sm font-semibold border border-transparent text-slate-300 hover:text-white flex items-center gap-1.5">
+        <span>🏎️</span><span>รถแข่งซิ่ง</span>
+      </button>
+      <button data-theme="runner" class="theme-btn rounded-full px-3 sm:px-3.5 py-1.5 text-xs sm:text-sm font-semibold border border-transparent text-slate-300 hover:text-white flex items-center gap-1.5">
+        <span>🏃</span><span>นักวิ่ง</span>
+      </button>
+      <button data-theme="horse" class="theme-btn rounded-full px-3 sm:px-3.5 py-1.5 text-xs sm:text-sm font-semibold border border-transparent text-slate-300 hover:text-white flex items-center gap-1.5">
+        <span>🐎</span><span>ม้าแข่ง</span>
+      </button>
+    </div>
+
+    <!-- Main Action Row -->
+    <div class="flex items-center gap-2.5 pointer-events-auto">
+      <button id="btn-start-race" class="btn-race-start rounded-full px-7 sm:px-10 py-3 sm:py-3.5 font-display font-bold text-lg sm:text-xl text-white tracking-wide flex items-center gap-2.5">
+        <i class="fa-solid fa-flag-checkered"></i>
+        <span>ปล่อยตัวแข่งขัน!</span>
+      </button>
+
+      <!-- Live Chaos Trigger Button for MC during race -->
+      <button id="btn-trigger-chaos" class="hidden glass-panel hover:bg-purple-500/35 border-purple-400/60 text-purple-100 rounded-full px-5 py-3 font-display font-bold text-sm sm:text-base flex items-center gap-2 transition active:scale-95">
+        <span>⚡</span>
+        <span>ป่วนสนาม!</span>
+      </button>
+
+      <button id="btn-skip-race" class="hidden glass-panel hover:bg-amber-500/30 border-amber-400/50 text-amber-200 rounded-full px-4 sm:px-5 py-3 font-display font-bold text-sm sm:text-base flex items-center gap-2 transition">
+        <i class="fa-solid fa-forward-fast"></i>
+        <span>เข้าเส้นชัยทันที</span>
+      </button>
+
+      <button id="btn-reset-track" title="รีเซ็ตสนาม" class="glass-panel hover:bg-white/15 text-slate-200 rounded-full w-12 h-12 flex items-center justify-center text-base transition">
+        <i class="fa-solid fa-rotate-right"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== SETTINGS DRAWER (Right Sidebar) ==================== -->
+  <div id="settings-backdrop" class="fixed inset-0 bg-black/50 backdrop-blur-xs z-30 hidden opacity-0 transition-opacity duration-300"></div>
+  <aside id="settings-drawer" class="fixed top-0 right-0 h-full w-full max-w-md glass-panel border-l border-white/15 z-40 transform translate-x-full transition-transform duration-300 flex flex-col">
+    <!-- Drawer Header -->
+    <div class="p-4 sm:p-5 border-b border-white/10 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-sky-500/25 border border-sky-400/40 flex items-center justify-center text-sky-300">
+          <i class="fa-solid fa-sliders"></i>
+        </div>
+        <div>
+          <h2 class="font-display font-bold text-lg text-white leading-tight">ตั้งค่าการแข่งขัน & รายชื่อ</h2>
+          <p class="text-xs text-slate-400">Clean Stage Mode — พับเก็บได้ขณะขึ้นจอ</p>
+        </div>
+      </div>
+      <button id="btn-close-settings" class="w-9 h-9 rounded-xl hover:bg-white/10 flex items-center justify-center text-slate-300 hover:text-white transition">
+        <i class="fa-solid fa-xmark text-lg"></i>
+      </button>
+    </div>
+
+    <!-- Drawer Body -->
+    <div class="flex-1 overflow-y-auto p-4 sm:p-5 space-y-5">
+      <!-- Prize Name -->
+      <div>
+        <label class="block text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wider">ชื่อรางวัลประจำรอบ</label>
+        <input id="input-prize-name" type="text" value="รางวัลใหญ่ประจำงาน 🏆" class="w-full rounded-xl bg-slate-900/80 border border-white/15 px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400 transition" />
+      </div>
+
+      <!-- Winner Count & Duration Grid -->
+      <div class="grid grid-cols-2 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wider">จำนวนผู้ชนะ (อันดับแรก)</label>
+          <select id="select-winner-count" class="w-full rounded-xl bg-slate-900/80 border border-white/15 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400">
+            <option value="1" selected>อันดับ 1 (1 คน)</option>
+            <option value="2">2 อันดับแรก</option>
+            <option value="3">3 อันดับแรก (Podium)</option>
+            <option value="5">5 อันดับแรก</option>
+            <option value="10">10 อันดับแรก</option>
+          </select>
+        </div>
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wider">ระยะเวลาการแข่ง</label>
+          <select id="select-race-duration" class="w-full rounded-xl bg-slate-900/80 border border-white/15 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400">
+            <option value="12">สั้น-เร้าใจ (~12 วิ)</option>
+            <option value="20" selected>ปกติ (~20 วิ)</option>
+            <option value="30">มาราธอนสุดลุ้น (~30 วิ)</option>
+          </select>
+        </div>
+      </div>
+
+      <!-- Chaos Level & Auto-Remove -->
+      <div class="grid grid-cols-1 gap-3">
+        <div>
+          <label class="block text-xs font-semibold text-slate-300 mb-1.5 uppercase tracking-wider">ระดับไอเทมป่วนสนาม (Boost / หิน / พายุ)</label>
+          <select id="select-chaos-level" class="w-full rounded-xl bg-slate-900/80 border border-white/15 px-3 py-2.5 text-sm text-white focus:outline-none focus:border-amber-400">
+            <option value="low">เบาๆ (ลุ้นแบบคลาสสิก)</option>
+            <option value="normal" selected>ปกติ (แซงกันมันส์!)</option>
+            <option value="extreme">เดือดสุดขีด (พลิกล็อกวินาทีสุดท้าย! 🔥)</option>
+          </select>
+        </div>
+
+        <label class="flex items-center justify-between gap-3 p-3.5 rounded-xl bg-slate-900/60 border border-white/10 cursor-pointer">
+          <div>
+            <div class="text-sm font-semibold text-white">ตัดชื่อผู้ชนะออกอัตโนมัติ</div>
+            <div class="text-xs text-slate-400">ป้องกันการสุ่มได้ชื่อซ้ำในรอบถัดไป</div>
+          </div>
+          <input id="toggle-auto-remove" type="checkbox" checked class="w-5 h-5 accent-emerald-500 rounded cursor-pointer" />
+        </label>
+      </div>
+
+      <!-- Thai TTS Voice Settings Section -->
+      <div class="p-4 rounded-2xl bg-sky-950/35 border border-sky-400/25 space-y-3.5">
+        <div class="flex items-center justify-between">
+          <div class="flex items-center gap-2">
+            <span class="text-base">🔊</span>
+            <span class="text-sm font-display font-bold text-sky-200">เสียงประกาศชื่อภาษาไทย</span>
+          </div>
+          <input id="toggle-tts-drawer" type="checkbox" checked class="w-5 h-5 accent-sky-400 rounded cursor-pointer" />
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-300 mb-1 uppercase tracking-wider">ระบบเสียงประกาศ</label>
+          <select id="select-tts-engine" class="w-full rounded-xl bg-slate-900/90 border border-white/15 px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-sky-400">
+            <option value="auto" selected>อัตโนมัติ (เสียงในเครื่อง + สำรองออนไลน์)</option>
+            <option value="online">เสียงภาษาไทยออนไลน์ (แนะนำหากเครื่องไม่มีเสียงไทย)</option>
+            <option value="browser">เสียงภาษาไทยในเครื่อง (Web Speech API)</option>
+          </select>
+          <div id="tts-status-text" class="text-[11px] text-sky-300/90 mt-1">กำลังตรวจสอบเสียงภาษาไทย...</div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-300 mb-1 uppercase tracking-wider">เลือกเสียงภาษาไทยในเครื่อง</label>
+          <select id="select-tts-voice" class="w-full rounded-xl bg-slate-900/90 border border-white/15 px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-sky-400">
+            <option value="">กำลังค้นหาเสียงภาษาไทย (th-TH)...</option>
+          </select>
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-300 mb-1">
+              <span>ความเร็วพูด</span>
+              <span id="label-tts-rate" class="text-sky-300 font-bold">0.95x</span>
+            </div>
+            <input id="range-tts-rate" type="range" min="0.7" max="1.3" step="0.05" value="0.95" class="w-full accent-sky-400 cursor-pointer" />
+          </div>
+          <div>
+            <div class="flex justify-between text-[11px] text-slate-300 mb-1">
+              <span>โทนเสียง (Pitch)</span>
+              <span id="label-tts-pitch" class="text-sky-300 font-bold">1.05</span>
+            </div>
+            <input id="range-tts-pitch" type="range" min="0.7" max="1.3" step="0.05" value="1.05" class="w-full accent-sky-400 cursor-pointer" />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-[11px] font-semibold text-slate-300 mb-1 uppercase tracking-wider">คำนำหน้าประกาศ</label>
+          <input id="input-tts-prefix" type="text" value="ขอแสดงความยินดีกับผู้เข้าเส้นชัย ได้แก่" class="w-full rounded-xl bg-slate-900/90 border border-white/15 px-3 py-2 text-xs sm:text-sm text-white focus:outline-none focus:border-sky-400" />
+        </div>
+
+        <button id="btn-test-tts" type="button" class="w-full py-2 rounded-xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/40 text-sky-200 font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-volume-high"></i>
+          <span>🔊 ทดสอบเสียงภาษาไทย</span>
+        </button>
+      </div>
+
+      <!-- Name List Management -->
+      <div>
+        <div class="flex items-center justify-between mb-1.5">
+          <label class="text-xs font-semibold text-slate-300 uppercase tracking-wider">
+            รายชื่อนักแข่ง (<span id="settings-name-count" class="text-emerald-400">25</span> คน)
+          </label>
+          <div class="flex items-center gap-1.5">
+            <label for="file-import" class="cursor-pointer text-xs bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 px-2.5 py-1 rounded-lg transition flex items-center gap-1">
+              <i class="fa-solid fa-file-import"></i> นำเข้า .txt/.csv
+            </label>
+            <input id="file-import" type="file" accept=".txt,.csv" class="hidden" />
+            <button id="btn-reset-names" class="text-xs bg-white/10 hover:bg-white/20 text-slate-300 px-2.5 py-1 rounded-lg transition">
+              ค่าเริ่มต้น
+            </button>
+          </div>
+        </div>
+        <textarea id="textarea-names" rows="8" class="w-full rounded-xl bg-slate-900/80 border border-white/15 p-3 text-sm text-slate-100 leading-relaxed focus:outline-none focus:border-emerald-400 transition" placeholder="ใส่รายชื่อบรรทัดละ 1 ชื่อ..."></textarea>
+        <p class="text-[11px] text-slate-400 mt-1">ใส่ 1 ชื่อต่อ 1 บรรทัด หรือคั่นด้วยเครื่องหมายจุลภาค (,)</p>
+      </div>
+
+      <!-- History Button -->
+      <button id="btn-open-history-drawer" class="w-full py-2.5 rounded-xl bg-amber-500/15 hover:bg-amber-500/25 border border-amber-400/30 text-amber-200 font-semibold text-sm flex items-center justify-center gap-2 transition">
+        <i class="fa-solid fa-clock-rotate-left"></i>
+        <span>ดูประวัติผู้ชนะทั้งหมด (<span id="history-count-badge">0</span>)</span>
+      </button>
+    </div>
+
+    <!-- Drawer Footer -->
+    <div class="p-4 border-t border-white/10">
+      <button id="btn-apply-settings" class="w-full py-3 rounded-xl bg-gradient-to-r from-emerald-500 to-teal-500 hover:from-emerald-400 hover:to-teal-400 text-white font-display font-bold text-base shadow-lg transition">
+        <i class="fa-solid fa-check mr-1.5"></i> บันทึกและจัดแถวใหม่
+      </button>
+    </div>
+  </aside>
+
+  <!-- ==================== WINNER ANNOUNCEMENT MODAL ==================== -->
+  <div id="winner-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/65 backdrop-blur-md">
+    <div class="winner-card-anim glass-panel rounded-3xl max-w-2xl w-full p-6 sm:p-8 text-center border-amber-400/50 shadow-[0_0_60px_rgba(245,158,11,0.35)] relative overflow-hidden">
+      <div class="absolute top-0 left-0 right-0 h-1.5 bg-gradient-to-r from-emerald-400 via-amber-400 to-pink-500"></div>
+
+      <div class="inline-flex items-center justify-center w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-gradient-to-br from-amber-300 via-amber-500 to-orange-600 text-white text-3xl sm:text-4xl shadow-[0_0_30px_rgba(245,158,11,0.6)] mb-3">
+        <i class="fa-solid fa-trophy"></i>
+      </div>
+
+      <div class="text-xs sm:text-sm font-bold uppercase tracking-widest text-amber-300 mb-1">
+        🏁 เข้าเส้นชัยแล้ว! ขอแสดงความยินดี! 🏁
+      </div>
+      <div id="modal-prize-label" class="text-sm sm:text-base text-slate-300 mb-4">
+        รางวัลใหญ่ประจำงาน 🏆
+      </div>
+
+      <!-- Winners Podium List -->
+      <div id="modal-winners-list" class="flex flex-wrap items-center justify-center gap-3 my-4 max-h-56 overflow-y-auto px-2">
+        <!-- Winner badges injected here -->
+      </div>
+
+      <!-- Thai Voice & Applause Row -->
+      <div class="flex flex-wrap items-center justify-center gap-2 mb-4">
+        <button id="btn-replay-tts" type="button" class="glass-pill hover:bg-sky-500/30 border-sky-400/50 text-sky-200 rounded-full px-4 py-2 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-volume-high"></i>
+          <span>🔊 ประกาศชื่อซ้ำ</span>
+        </button>
+        <button id="btn-play-applause" type="button" class="glass-pill hover:bg-amber-500/30 border-amber-400/50 text-amber-200 rounded-full px-4 py-2 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-hands-clapping"></i>
+          <span>👏 ปรบมือ</span>
+        </button>
+        <button id="btn-stop-tts" type="button" class="glass-pill hover:bg-slate-500/30 border-slate-400/40 text-slate-300 rounded-full px-4 py-2 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-volume-xmark"></i>
+          <span>🔇 หยุดเสียง</span>
+        </button>
+      </div>
+
+      <!-- Modal Action Buttons -->
+      <div class="flex flex-wrap items-center justify-center gap-2.5 mt-2">
+        <button id="btn-next-round" type="button" class="btn-race-start rounded-full px-6 py-3 font-display font-bold text-base sm:text-lg text-white flex items-center gap-2">
+          <i class="fa-solid fa-flag-checkered"></i>
+          <span>แข่งรอบถัดไป</span>
+        </button>
+        <button id="btn-reroll-absent" type="button" class="glass-pill hover:bg-rose-500/30 border-rose-400/50 text-rose-200 rounded-full px-5 py-3 font-display font-bold text-sm sm:text-base flex items-center gap-2 transition">
+          <i class="fa-solid fa-arrows-rotate"></i>
+          <span>ไม่อยู่ในงาน (แข่งใหม่)</span>
+        </button>
+        <button id="btn-view-history-modal" type="button" class="glass-pill hover:bg-white/15 text-slate-200 rounded-full px-5 py-3 font-display font-semibold text-sm sm:text-base flex items-center gap-2 transition">
+          <i class="fa-solid fa-clock-rotate-left"></i>
+          <span>ประวัติผู้ชนะ</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== WINNER HISTORY MODAL ==================== -->
+  <div id="history-modal" class="fixed inset-0 z-50 hidden items-center justify-center p-4 bg-black/70 backdrop-blur-md">
+    <div class="glass-panel rounded-3xl max-w-lg w-full p-6 border-white/20 flex flex-col max-h-[82vh]">
+      <div class="flex items-center justify-between pb-4 border-b border-white/10">
+        <div class="flex items-center gap-2.5">
+          <i class="fa-solid fa-trophy text-amber-400 text-xl"></i>
+          <h3 class="font-display font-bold text-xl text-white">ประวัติผู้ชนะทั้งหมด</h3>
+        </div>
+        <button id="btn-close-history" class="w-9 h-9 rounded-xl hover:bg-white/10 flex items-center justify-center text-slate-300">
+          <i class="fa-solid fa-xmark text-lg"></i>
+        </button>
+      </div>
+
+      <div id="history-list-container" class="flex-1 overflow-y-auto py-4 space-y-2.5">
+        <div class="text-center text-slate-400 py-8 text-sm">ยังไม่มีประวัติผู้ชนะในเซสชันนี้</div>
+      </div>
+
+      <div class="pt-4 border-t border-white/10 flex items-center justify-between gap-2">
+        <button id="btn-copy-history" class="flex-1 py-2.5 rounded-xl bg-sky-500/20 hover:bg-sky-500/30 border border-sky-400/40 text-sky-200 font-semibold text-sm flex items-center justify-center gap-2 transition">
+          <i class="fa-solid fa-copy"></i> คัดลอกรายชื่อ
+        </button>
+        <button id="btn-clear-history" class="py-2.5 px-4 rounded-xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-400/40 text-rose-200 font-semibold text-sm transition">
+          ล้างประวัติ
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed top-20 left-1/2 -translate-x-1/2 z-[60] flex flex-col gap-2 pointer-events-none"></div>
+
+  <!-- Hidden Audio Element for Online Thai TTS Fallback -->
+  <audio id="tts-audio-player" referrerpolicy="no-referrer" preload="auto" class="hidden"></audio>
+
+  <script>
+    /*************************************************************************
+     * 1. DEFAULT DATA & GLOBAL STATE
+     *************************************************************************/
+    const DEFAULT_NAMES = [
+      'สมชาย', 'มานี', 'เจี๊ยบ', 'ต้นกล้า', 'ใบบัว',
+      'ก้องภพ', 'แพรวา', 'บีม', 'น้ำฝน', 'ภูมิ',
+      'มะลิ', 'เต้', 'ข้าวฟ่าง', 'ปาล์ม', 'ออมสิน',
+      'นัทตี้', 'พีท', 'ลูกตาล', 'มิกซ์', 'แจน',
+      'เบสท์', 'มิ้นท์', 'โอ๊ต', 'พลอย', 'เฟิร์ส'
+    ];
+
+    const RACER_COLORS = [
+      0xfacc15, 0x38bdf8, 0xf472b6, 0x34d399, 0xfb923c,
+      0xa78bfa, 0xfb7185, 0x2dd4bf, 0x60a5fa, 0xe879f9,
+      0x4ade80, 0xf87171, 0xfde047, 0x22d3ee
+    ];
+
+    const TRACK_LENGTH = 170;
+
+    const state = {
+      theme: 'duck', // 'duck' | 'car' | 'runner' | 'horse'
+      phase: 'idle', // 'idle' | 'countdown' | 'racing' | 'finished'
+      names: [...DEFAULT_NAMES],
+      prizeName: 'รางวัลใหญ่ประจำงาน 🏆',
+      winnerCount: 1,
+      duration: 20, // 12 | 20 | 30 seconds
+      chaosLevel: 'normal', // 'low' | 'normal' | 'extreme'
+      autoRemoveWinners: true,
+      sfxEnabled: true,
+      ttsEnabled: true,
+      ttsEngine: 'auto',
+      ttsVoiceURI: '',
+      ttsRate: 0.95,
+      ttsPitch: 1.05,
+      ttsPrefix: 'ขอแสดงความยินดีกับผู้เข้าเส้นชัย ได้แก่',
+      camMode: 'leader', // 'leader' | 'wide'
+      history: [],
+      roundNumber: 0,
+      lastWinners: [],
+      finishedRacers: [],
+      timeScale: 1.0,
+      raceElapsed: 0,
+      nextEventTimer: 0,
+      cameraShake: 0
+    };
+
+    /*************************************************************************
+     * 2. WEB AUDIO API SYNTHESIZER (Race SFX + Applause)
+     *************************************************************************/
+    class SoundFX {
+      constructor() {
+        this.ctx = null;
+      }
+
+      init() {
+        if (!this.ctx) {
+          const AudioCtx = window.AudioContext || window.webkitAudioContext;
+          if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+          this.ctx.resume();
+        }
+      }
+
+      playClick() {
+        if (!state.sfxEnabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(540, now);
+        osc.frequency.exponentialRampToValueAtTime(860, now + 0.06);
+        gain.gain.setValueAtTime(0.08, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.07);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.08);
+      }
+
+      playCountdownBeep(isGo = false) {
+        if (!state.sfxEnabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = isGo ? 'triangle' : 'sine';
+        osc.frequency.setValueAtTime(isGo ? 880 : 440, now);
+        if (isGo) {
+          osc.frequency.exponentialRampToValueAtTime(1320, now + 0.28);
+        }
+        gain.gain.setValueAtTime(isGo ? 0.24 : 0.16, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + (isGo ? 0.45 : 0.2));
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + (isGo ? 0.48 : 0.22));
+      }
+
+      playBoost() {
+        if (!state.sfxEnabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(240, now);
+        osc.frequency.exponentialRampToValueAtTime(1180, now + 0.28);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.11, now + 0.04);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'lowpass';
+        filter.frequency.setValueAtTime(2200, now);
+
+        osc.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.34);
+      }
+
+      playStumble() {
+        if (!state.sfxEnabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const osc = this.ctx.createOscillator();
+        const gain = this.ctx.createGain();
+        osc.type = 'triangle';
+        osc.frequency.setValueAtTime(340, now);
+        osc.frequency.exponentialRampToValueAtTime(90, now + 0.22);
+        gain.gain.setValueAtTime(0.18, now);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.24);
+        osc.connect(gain);
+        gain.connect(this.ctx.destination);
+        osc.start(now);
+        osc.stop(now + 0.26);
+      }
+
+      playStorm() {
+        if (!state.sfxEnabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const len = Math.floor(this.ctx.sampleRate * 0.55);
+        const buf = this.ctx.createBuffer(1, len, this.ctx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < len; i++) {
+          data[i] = (Math.random() * 2 - 1);
+        }
+        const noise = this.ctx.createBufferSource();
+        noise.buffer = buf;
+
+        const filter = this.ctx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.setValueAtTime(360, now);
+        filter.frequency.exponentialRampToValueAtTime(1400, now + 0.25);
+        filter.frequency.exponentialRampToValueAtTime(280, now + 0.55);
+        filter.Q.setValueAtTime(3.2, now);
+
+        const gain = this.ctx.createGain();
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.linearRampToValueAtTime(0.2, now + 0.12);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + 0.55);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(this.ctx.destination);
+        noise.start(now);
+      }
+
+      playFanfare() {
+        if (!state.sfxEnabled) return;
+        this.init();
+        if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const notes = [523.25, 659.25, 783.99, 1046.5];
+        notes.forEach((freq, idx) => {
+          const osc = this.ctx.createOscillator();
+          const gain = this.ctx.createGain();
+          osc.type = 'triangle';
+          const start = now + idx * 0.1;
+          osc.frequency.setValueAtTime(freq, start);
+          gain.gain.setValueAtTime(0.001, start);
+          gain.gain.linearRampToValueAtTime(0.18, start + 0.03);
+          gain.gain.exponentialRampToValueAtTime(0.001, start + 0.72);
+          osc.connect(gain);
+          gain.connect(this.ctx.destination);
+          osc.start(start);
+          osc.stop(start + 0.75);
+        });
+      }
+
+      playApplause(duration = 3.2) {
+        if (!state.sfxEnabled) return;
+        this.init();
+        if (!this.ctx) return;
+
+        const now = this.ctx.currentTime;
+        const sampleRate = this.ctx.sampleRate;
+
+        const masterGain = this.ctx.createGain();
+        masterGain.gain.setValueAtTime(0.001, now);
+        masterGain.gain.linearRampToValueAtTime(0.65, now + 0.25);
+        masterGain.gain.setValueAtTime(0.6, now + Math.max(0.4, duration - 1.0));
+        masterGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+        masterGain.connect(this.ctx.destination);
+
+        const clapLen = Math.floor(sampleRate * 0.09);
+        const clapBuffer = this.ctx.createBuffer(1, clapLen, sampleRate);
+        const clapData = clapBuffer.getChannelData(0);
+        for (let i = 0; i < clapLen; i++) {
+          clapData[i] = (Math.random() * 2 - 1) * Math.exp(-i / (clapLen * 0.28));
+        }
+
+        for (let i = 0; i < 80; i++) {
+          const startTime = now + Math.random() * (duration - 0.35);
+          const src = this.ctx.createBufferSource();
+          src.buffer = clapBuffer;
+
+          const filter = this.ctx.createBiquadFilter();
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(900 + Math.random() * 1600, startTime);
+          filter.Q.setValueAtTime(1.3 + Math.random() * 2.2, startTime);
+
+          const gain = this.ctx.createGain();
+          gain.gain.setValueAtTime(0.001, startTime);
+          gain.gain.linearRampToValueAtTime(0.14 + Math.random() * 0.22, startTime + 0.006);
+          gain.gain.exponentialRampToValueAtTime(0.001, startTime + 0.06 + Math.random() * 0.025);
+
+          src.connect(filter);
+          filter.connect(gain);
+
+          if (typeof this.ctx.createStereoPanner === 'function') {
+            const panner = this.ctx.createStereoPanner();
+            panner.pan.setValueAtTime((Math.random() * 2 - 1) * 0.85, startTime);
+            gain.connect(panner);
+            panner.connect(masterGain);
+          } else {
+            gain.connect(masterGain);
+          }
+
+          src.start(startTime);
+          src.stop(startTime + 0.09);
+        }
+
+        const cheerLen = Math.floor(sampleRate * duration);
+        const cheerBuffer = this.ctx.createBuffer(1, cheerLen, sampleRate);
+        const cheerData = cheerBuffer.getChannelData(0);
+        for (let i = 0; i < cheerLen; i++) {
+          cheerData[i] = Math.random() * 2 - 1;
+        }
+        const cheerSrc = this.ctx.createBufferSource();
+        cheerSrc.buffer = cheerBuffer;
+
+        const cheerFilter = this.ctx.createBiquadFilter();
+        cheerFilter.type = 'bandpass';
+        cheerFilter.frequency.setValueAtTime(780, now);
+        cheerFilter.frequency.linearRampToValueAtTime(1150, now + duration * 0.35);
+        cheerFilter.frequency.linearRampToValueAtTime(680, now + duration);
+        cheerFilter.Q.setValueAtTime(1.5, now);
+
+        const cheerGain = this.ctx.createGain();
+        cheerGain.gain.setValueAtTime(0.001, now);
+        cheerGain.gain.linearRampToValueAtTime(0.11, now + 0.45);
+        cheerGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+
+        cheerSrc.connect(cheerFilter);
+        cheerFilter.connect(cheerGain);
+        cheerGain.connect(masterGain);
+        cheerSrc.start(now);
+        cheerSrc.stop(now + duration);
+      }
+    }
+
+    const sfx = new SoundFX();
+
+    /*************************************************************************
+     * 3. THAI TTS VOICE ENGINE (Web Speech API + Online Fallback)
+     *************************************************************************/
+    let availableThaiVoices = [];
+    let speechUnlocked = false;
+    let currentUtterance = null;
+    let ttsSpeakTimer = null;
+    let ttsWatchdogTimer = null;
+    let ttsAudioQueueId = 0;
+
+    function escapeHTML(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function updateTtsStatusUI(msg) {
+      const el = document.getElementById('tts-status-text');
+      if (el) el.textContent = msg;
+    }
+
+    function getVoicePriority(voice) {
+      const name = (voice.name || '').toLowerCase();
+      if (name.includes('google') && (name.includes('ไทย') || name.includes('thai'))) return 1;
+      if (name.includes('premwadee')) return 2;
+      if (name.includes('niwat')) return 3;
+      if (name.includes('kanya')) return 4;
+      if ((voice.lang || '').toLowerCase() === 'th-th') return 5;
+      if ((voice.lang || '').toLowerCase().startsWith('th')) return 6;
+      return 99;
+    }
+
+    function loadThaiVoices() {
+      const selectEl = document.getElementById('select-tts-voice');
+      if (!('speechSynthesis' in window)) {
+        if (selectEl) selectEl.innerHTML = '<option value="">เบราว์เซอร์ไม่รองรับเสียงในเครื่อง (ใช้เสียงออนไลน์แทน)</option>';
+        updateTtsStatusUI('โหมดสำรอง: ใช้เสียงภาษาไทยออนไลน์อัตโนมัติ');
+        return;
+      }
+
+      const allVoices = window.speechSynthesis.getVoices() || [];
+      const thaiVoices = allVoices
+        .filter(v => (v.lang || '').toLowerCase().startsWith('th') || (v.name || '').toLowerCase().includes('thai') || (v.name || '').includes('ไทย'))
+        .sort((a, b) => getVoicePriority(a) - getVoicePriority(b));
+
+      availableThaiVoices = thaiVoices;
+      if (!selectEl) return;
+
+      if (thaiVoices.length === 0) {
+        selectEl.innerHTML = '<option value="">ไม่พบเสียงไทยในเครื่อง (จะใช้เสียงออนไลน์อัตโนมัติ)</option>';
+        updateTtsStatusUI('ไม่พบแพ็กเสียงไทยในเครื่อง — พร้อมสลับเป็นเสียงออนไลน์อัตโนมัติ');
+        return;
+      }
+
+      selectEl.innerHTML = thaiVoices.map((v, idx) => {
+        const tag = idx === 0 ? ' ⭐ แนะนำ' : '';
+        return `<option value="${escapeHTML(v.voiceURI)}">${escapeHTML(v.name)} (${escapeHTML(v.lang)})${tag}</option>`;
+      }).join('');
+
+      if (!state.ttsVoiceURI || !thaiVoices.some(v => v.voiceURI === state.ttsVoiceURI)) {
+        state.ttsVoiceURI = thaiVoices[0].voiceURI;
+      }
+      selectEl.value = state.ttsVoiceURI;
+      updateTtsStatusUI(`พบเสียงภาษาไทยในเครื่อง ${thaiVoices.length} เสียง พร้อมใช้งาน`);
+    }
+
+    if ('speechSynthesis' in window) {
+      loadThaiVoices();
+      window.speechSynthesis.onvoiceschanged = loadThaiVoices;
+      setTimeout(loadThaiVoices, 350);
+      setTimeout(loadThaiVoices, 1200);
+    } else {
+      updateTtsStatusUI('ใช้ระบบเสียงภาษาไทยออนไลน์');
+    }
+
+    function warmUpSpeech() {
+      if (speechUnlocked) return;
+      speechUnlocked = true;
+      try {
+        if ('speechSynthesis' in window) window.speechSynthesis.resume();
+        const audioEl = document.getElementById('tts-audio-player');
+        if (audioEl) audioEl.volume = 1.0;
+      } catch (e) {}
+    }
+
+    function stripEmojis(text) {
+      return String(text || '')
+        .replace(/([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF])/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function normalizeThaiTitles(name) {
+      let clean = stripEmojis(name);
+      const replacements = [
+        [/^น\.ส\.\s*/g, 'นางสาว '],
+        [/^ด\.ช\.\s*/g, 'เด็กชาย '],
+        [/^ด\.ญ\.\s*/g, 'เด็กหญิง '],
+        [/^ผอ\.\s*/g, 'ผู้อำนวยการ '],
+        [/^ดร\.\s*/g, 'ดอกเตอร์ '],
+        [/^อ\.\s*/g, 'อาจารย์ ']
+      ];
+      replacements.forEach(([p, f]) => { clean = clean.replace(p, f); });
+      return clean.trim();
+    }
+
+    function stopThaiSpeech() {
+      ttsAudioQueueId++;
+      if (ttsSpeakTimer) { clearTimeout(ttsSpeakTimer); ttsSpeakTimer = null; }
+      if (ttsWatchdogTimer) { clearTimeout(ttsWatchdogTimer); ttsWatchdogTimer = null; }
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+      currentUtterance = null;
+      const audioEl = document.getElementById('tts-audio-player');
+      if (audioEl) {
+        try {
+          audioEl.pause();
+          audioEl.currentTime = 0;
+          audioEl.onended = null;
+          audioEl.onerror = null;
+        } catch (e) {}
+      }
+    }
+
+    function splitThaiChunks(text, maxLen = 150) {
+      const words = text.split(/\s+/);
+      const chunks = [];
+      let current = '';
+      for (const word of words) {
+        if ((current + ' ' + word).trim().length <= maxLen) {
+          current = (current + ' ' + word).trim();
+        } else {
+          if (current) chunks.push(current);
+          current = word;
+        }
+      }
+      if (current) chunks.push(current);
+      return chunks;
+    }
+
+    function speakThaiOnline(cleanText, onComplete) {
+      const audioEl = document.getElementById('tts-audio-player');
+      if (!audioEl) return;
+      const myQueueId = ++ttsAudioQueueId;
+      const chunks = splitThaiChunks(cleanText, 150);
+      let idx = 0;
+
+      updateTtsStatusUI('🔊 กำลังประกาศด้วยเสียงภาษาไทยออนไลน์...');
+
+      const playNext = () => {
+        if (myQueueId !== ttsAudioQueueId) return;
+        if (idx >= chunks.length) {
+          updateTtsStatusUI('พร้อมใช้งาน (เสียงภาษาไทยออนไลน์)');
+          if (typeof onComplete === 'function') onComplete();
+          return;
+        }
+        const q = encodeURIComponent(chunks[idx++]);
+        audioEl.src = `https://translate.google.com/translate_tts?ie=UTF-8&tl=th&client=tw-ob&q=${q}`;
+        audioEl.playbackRate = Math.max(0.75, Math.min(1.25, state.ttsRate));
+        audioEl.onended = playNext;
+        audioEl.onerror = () => {
+          if (myQueueId !== ttsAudioQueueId) return;
+          updateTtsStatusUI('ไม่สามารถโหลดเสียงออนไลน์ได้ ลองกดปุ่มประกาศชื่อซ้ำ');
+        };
+        const p = audioEl.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            if (myQueueId !== ttsAudioQueueId) return;
+            showToast('กรุณากดปุ่ม "🔊 ประกาศชื่อซ้ำ" เพื่อฟังเสียง', 'warning');
+          });
+        }
+      };
+      playNext();
+    }
+
+    function speakThaiBrowser(cleanText, allowFallback, onComplete) {
+      if (!('speechSynthesis' in window)) {
+        if (allowFallback) speakThaiOnline(cleanText, onComplete);
+        return;
+      }
+      const myQueueId = ++ttsAudioQueueId;
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+
+      ttsSpeakTimer = setTimeout(() => {
+        if (myQueueId !== ttsAudioQueueId) return;
+        const utter = new SpeechSynthesisUtterance(cleanText);
+        utter.lang = 'th-TH';
+        utter.rate = state.ttsRate;
+        utter.pitch = state.ttsPitch;
+        utter.volume = 1.0;
+
+        if (state.ttsVoiceURI && availableThaiVoices.length > 0) {
+          const matched = availableThaiVoices.find(v => v.voiceURI === state.ttsVoiceURI);
+          if (matched) utter.voice = matched;
+        } else if (availableThaiVoices.length > 0) {
+          utter.voice = availableThaiVoices[0];
+        }
+
+        let started = false;
+        let finished = false;
+        currentUtterance = utter;
+
+        utter.onstart = () => {
+          started = true;
+          if (ttsWatchdogTimer) { clearTimeout(ttsWatchdogTimer); ttsWatchdogTimer = null; }
+          updateTtsStatusUI('🔊 กำลังประกาศด้วยเสียงภาษาไทยในเครื่อง...');
+        };
+        utter.onend = () => {
+          currentUtterance = null;
+          updateTtsStatusUI(`พร้อมใช้งาน (พบ ${availableThaiVoices.length} เสียงไทยในเครื่อง)`);
+          if (!finished && myQueueId === ttsAudioQueueId) {
+            finished = true;
+            if (typeof onComplete === 'function') onComplete();
+          }
+        };
+        utter.onerror = () => {
+          currentUtterance = null;
+          if (ttsWatchdogTimer) { clearTimeout(ttsWatchdogTimer); ttsWatchdogTimer = null; }
+          if (allowFallback && myQueueId === ttsAudioQueueId) speakThaiOnline(cleanText, onComplete);
+        };
+
+        try {
+          window.speechSynthesis.resume();
+          window.speechSynthesis.speak(utter);
+        } catch (err) {
+          if (allowFallback) speakThaiOnline(cleanText, onComplete);
+          return;
+        }
+
+        if (allowFallback) {
+          ttsWatchdogTimer = setTimeout(() => {
+            if (!started && myQueueId === ttsAudioQueueId) {
+              try { window.speechSynthesis.cancel(); } catch (e) {}
+              speakThaiOnline(cleanText, onComplete);
+            }
+          }, 1100);
+        }
+      }, 90);
+    }
+
+    function speakThaiText(text, onComplete) {
+      stopThaiSpeech();
+      const cleanText = stripEmojis(text);
+      if (!cleanText) return;
+      if (state.ttsEngine === 'online') {
+        speakThaiOnline(cleanText, onComplete);
+      } else if (state.ttsEngine === 'browser') {
+        speakThaiBrowser(cleanText, false, onComplete);
+      } else {
+        if (availableThaiVoices.length === 0) {
+          speakThaiOnline(cleanText, onComplete);
+        } else {
+          speakThaiBrowser(cleanText, true, onComplete);
+        }
+      }
+    }
+
+    function announceWinnersThai(winnerNames) {
+      if (!state.ttsEnabled || !winnerNames || winnerNames.length === 0) return;
+      const prefix = stripEmojis(state.ttsPrefix || 'ขอแสดงความยินดีกับผู้เข้าเส้นชัย ได้แก่');
+      const prize = stripEmojis(state.prizeName || '');
+      const formattedNames = winnerNames.map(n => 'คุณ ' + normalizeThaiTitles(n));
+      let joined = '';
+      if (formattedNames.length === 1) {
+        joined = formattedNames[0];
+      } else {
+        joined = `${formattedNames.slice(0, -1).join(', ')} และ ${formattedNames[formattedNames.length - 1]}`;
+      }
+      const prizeClause = prize ? ` ผู้ได้รับรางวัล ${prize}` : '';
+      speakThaiText(`${prefix} ${joined}${prizeClause} ขอเสียงปรบมือด้วยครับ`, () => {
+        sfx.playApplause(3.4);
+        launchConfetti();
+      });
+    }
+
+    /*************************************************************************
+     * 4. UI HELPERS (Toast, Event Feed, Leaderboard, Progress)
+     *************************************************************************/
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+      const colors = {
+        info: 'border-sky-400/50 text-sky-100',
+        success: 'border-emerald-400/50 text-emerald-100',
+        warning: 'border-amber-400/50 text-amber-100',
+        error: 'border-rose-400/50 text-rose-100'
+      };
+      const toast = document.createElement('div');
+      toast.className = `glass-panel rounded-full px-4 py-2 text-xs sm:text-sm font-medium shadow-lg transition-all duration-300 ${colors[type] || colors.info}`;
+      toast.textContent = message;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(-8px)';
+        setTimeout(() => toast.remove(), 300);
+      }, 2600);
+    }
+
+    function addEventFeed(icon, name, text, colorClass = 'text-amber-300') {
+      const feed = document.getElementById('event-feed');
+      if (!feed) return;
+      const item = document.createElement('div');
+      item.className = 'event-feed-item glass-pill rounded-xl px-3 py-1.5 text-xs text-slate-100 border-white/15 shadow-md flex items-center gap-1.5';
+      item.innerHTML = `<span class="text-sm">${icon}</span><span><strong class="${colorClass}">${escapeHTML(name)}</strong> ${escapeHTML(text)}</span>`;
+      feed.appendChild(item);
+
+      while (feed.children.length > 4) {
+        feed.removeChild(feed.firstChild);
+      }
+
+      setTimeout(() => {
+        if (item.parentNode) {
+          item.style.opacity = '0';
+          item.style.transition = 'opacity 0.35s ease';
+          setTimeout(() => item.remove(), 350);
+        }
+      }, 3800);
+    }
+
+    function setPhaseBadge(text, visible) {
+      const badge = document.getElementById('hud-phase-badge');
+      const label = document.getElementById('hud-phase-text');
+      if (!badge || !label) return;
+      if (visible) {
+        label.textContent = text;
+        badge.classList.remove('hidden');
+      } else {
+        badge.classList.add('hidden');
+      }
+    }
+
+    function updateRaceHUD() {
+      const sorted = [...racers].sort((a, b) => {
+        if (a.finished && b.finished) return a.finishRank - b.finishRank;
+        if (a.finished) return -1;
+        if (b.finished) return 1;
+        return b.group.position.x - a.group.position.x;
+      });
+
+      const listEl = document.getElementById('leaderboard-list');
+      const countEl = document.getElementById('hud-racers-count');
+      if (countEl) countEl.textContent = `${racers.length} คน`;
+
+      if (listEl) {
+        const medals = ['🥇', '🥈', '🥉', '4.', '5.'];
+        listEl.innerHTML = sorted.slice(0, 5).map((r, idx) => {
+          const pct = Math.min(100, Math.max(0, Math.round((r.group.position.x / TRACK_LENGTH) * 100)));
+          const statusIcon = r.finished
+            ? '<span class="text-emerald-400 font-bold">🏁</span>'
+            : (r.boostTimer > 0 ? '⚡' : (r.stumbleTimer > 0 ? '🪨' : (r.stormTimer > 0 ? '🌪️' : '')));
+          return `
+            <div class="flex items-center justify-between gap-2 px-2 py-1 rounded-lg ${idx === 0 ? 'bg-amber-500/20 border border-amber-400/40' : 'bg-white/5'}">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="w-5 text-center font-bold shrink-0">${medals[idx]}</span>
+                <span class="truncate font-semibold ${idx === 0 ? 'text-amber-200' : 'text-slate-100'}">${escapeHTML(r.name)}</span>
+              </div>
+              <div class="flex items-center gap-1 text-[11px] text-slate-300 shrink-0">
+                <span>${statusIcon}</span>
+                <span class="font-mono">${pct}%</span>
+              </div>
+            </div>
+          `;
+        }).join('');
+      }
+
+      const leaderX = sorted.length > 0 ? sorted[0].group.position.x : 0;
+      const pct = Math.min(100, Math.max(0, (leaderX / TRACK_LENGTH) * 100));
+      const fillEl = document.getElementById('hud-progress-fill');
+      const progLabel = document.getElementById('hud-progress-label');
+      if (fillEl) fillEl.style.width = `${pct.toFixed(1)}%`;
+      if (progLabel) {
+        if (state.phase === 'idle') progLabel.textContent = 'พร้อมปล่อยตัว';
+        else if (state.phase === 'finished') progLabel.textContent = 'เข้าเส้นชัยครบแล้ว!';
+        else progLabel.textContent = `ผู้นำ: ${sorted[0] ? sorted[0].name : ''} (${Math.round(pct)}%)`;
+      }
+
+      const finCountEl = document.getElementById('hud-finished-count');
+      const targetWinEl = document.getElementById('hud-target-winners');
+      if (finCountEl) finCountEl.textContent = state.finishedRacers.length;
+      if (targetWinEl) targetWinEl.textContent = state.winnerCount;
+    }
+
+    /*************************************************************************
+     * 5. THREE.JS 3D RACE TRACK & CHARACTER BUILDERS
+     *************************************************************************/
+    let scene, camera, renderer;
+    let ambientLight, hemiLight, dirLight;
+    let trackGroup, racerGroup, fxGroup;
+    let racers = [];
+    let activeEffects = [];
+    let trailParticles = [];
+    let animatedProps = { waterTex: null, clouds: [], crowd: [], flags: [] };
+    let trackWidth = 24;
+    let clock = new THREE.Clock();
+
+    // Camera orbit parameters (follows lead pack smoothly)
+    const camOrbit = {
+      theta: -0.58, // side-front broadcast angle
+      phi: 1.05,
+      radius: 32,
+      targetRadius: 32,
+      currentLookAt: new THREE.Vector3(6, 1.5, 0),
+      targetLookAt: new THREE.Vector3(6, 1.5, 0),
+      isDragging: false,
+      lastX: 0,
+      lastY: 0
+    };
+
+    function initThree() {
+      const container = document.getElementById('canvas-container');
+      scene = new THREE.Scene();
+
+      camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.1, 460);
+      camera.position.set(-16, 18, 28);
+
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+      renderer.shadowMap.enabled = true;
+      renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+      renderer.toneMapping = THREE.ACESFilmicToneMapping;
+      renderer.toneMappingExposure = 1.12;
+      renderer.outputEncoding = THREE.sRGBEncoding;
+      container.innerHTML = '';
+      container.appendChild(renderer.domElement);
+
+      ambientLight = new THREE.AmbientLight(0xffffff, 0.55);
+      scene.add(ambientLight);
+
+      hemiLight = new THREE.HemisphereLight(0xbae6fd, 0x1e293b, 0.72);
+      scene.add(hemiLight);
+
+      dirLight = new THREE.DirectionalLight(0xfffbeb, 1.25);
+      dirLight.position.set(45, 65, 38);
+      dirLight.castShadow = true;
+      dirLight.shadow.mapSize.width = 2048;
+      dirLight.shadow.mapSize.height = 2048;
+      dirLight.shadow.camera.near = 5;
+      dirLight.shadow.camera.far = 280;
+      dirLight.shadow.camera.left = -120;
+      dirLight.shadow.camera.right = 120;
+      dirLight.shadow.camera.top = 55;
+      dirLight.shadow.camera.bottom = -55;
+      scene.add(dirLight);
+
+      trackGroup = new THREE.Group();
+      racerGroup = new THREE.Group();
+      fxGroup = new THREE.Group();
+      scene.add(trackGroup);
+      scene.add(racerGroup);
+      scene.add(fxGroup);
+
+      buildTrackAndRacers();
+      bindCameraControls(container);
+
+      window.addEventListener('resize', () => {
+        camera.aspect = window.innerWidth / window.innerHeight;
+        camera.updateProjectionMatrix();
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        resizeConfettiCanvas();
+      });
+    }
+
+    function clearGroup(group) {
+      while (group.children.length > 0) {
+        group.remove(group.children[0]);
+      }
+    }
+
+    function createCheckeredTexture(repX = 1, repY = 8) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 128;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      const sq = 32;
+      for (let y = 0; y < 4; y++) {
+        for (let x = 0; x < 4; x++) {
+          ctx.fillStyle = (x + y) % 2 === 0 ? '#ffffff' : '#0f172a';
+          ctx.fillRect(x * sq, y * sq, sq, sq);
+        }
+      }
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(repX, repY);
+      return tex;
+    }
+
+    // Procedural high-detail track surface textures
+    function createProceduralTrackTexture(theme) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      if (theme === 'duck') {
+        const grad = ctx.createLinearGradient(0, 0, 0, 512);
+        grad.addColorStop(0, '#0284c7');
+        grad.addColorStop(0.5, '#0ea5e9');
+        grad.addColorStop(1, '#0284c7');
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, 512, 512);
+
+        // Water ripples & caustic shimmer
+        for (let i = 0; i < 110; i++) {
+          const x = Math.random() * 512;
+          const y = Math.random() * 512;
+          const w = 26 + Math.random() * 68;
+          ctx.fillStyle = i % 3 === 0 ? 'rgba(224, 242, 254, 0.32)' : 'rgba(125, 211, 252, 0.22)';
+          ctx.beginPath();
+          ctx.ellipse(x, y, w, 4 + Math.random() * 5, 0, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      } else if (theme === 'car') {
+        ctx.fillStyle = '#1e293b';
+        ctx.fillRect(0, 0, 512, 512);
+        // Asphalt grain
+        for (let i = 0; i < 3500; i++) {
+          const v = 22 + Math.floor(Math.random() * 28);
+          ctx.fillStyle = `rgb(${v},${v + 6},${v + 16})`;
+          ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 2);
+        }
+        // Subtle racing skid streaks
+        ctx.fillStyle = 'rgba(15, 23, 42, 0.28)';
+        for (let y = 40; y < 512; y += 96) {
+          ctx.fillRect(0, y, 512, 18);
+        }
+      } else if (theme === 'runner') {
+        ctx.fillStyle = '#c2410c';
+        ctx.fillRect(0, 0, 512, 512);
+        // Tartan rubber grain
+        for (let i = 0; i < 3200; i++) {
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(255,237,213,0.12)' : 'rgba(124,45,18,0.22)';
+          ctx.fillRect(Math.random() * 512, Math.random() * 512, 3, 3);
+        }
+      } else {
+        // Horse Derby mowed turf stripes
+        for (let x = 0; x < 512; x += 64) {
+          ctx.fillStyle = (x / 64) % 2 === 0 ? '#16a34a' : '#15803d';
+          ctx.fillRect(x, 0, 64, 512);
+        }
+        for (let i = 0; i < 2400; i++) {
+          ctx.fillStyle = Math.random() > 0.5 ? 'rgba(187,247,208,0.16)' : 'rgba(20,83,45,0.2)';
+          ctx.fillRect(Math.random() * 512, Math.random() * 512, 2, 4);
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(14, 2);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    function createBannerSignTexture(text, bg = '#0f172a', accent = '#fbbf24') {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 128;
+      const ctx = canvas.getContext('2d');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 512, 128);
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 10;
+      ctx.strokeRect(8, 8, 496, 112);
+      ctx.font = '900 58px Kanit, Prompt, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      ctx.fillText(text, 256, 68);
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.encoding = THREE.sRGBEncoding;
+      return tex;
+    }
+
+    function createStylizedTree(theme) {
+      const tree = new THREE.Group();
+      const trunk = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.28, 0.42, 2.5, 8),
+        new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 })
+      );
+      trunk.position.y = 1.25;
+      trunk.castShadow = true;
+      tree.add(trunk);
+
+      const leafColors = theme === 'duck'
+        ? [0x10b981, 0x34d399, 0x059669]
+        : [0x16a34a, 0x22c55e, 0x15803d];
+      const blobs = [
+        [0, 3.4, 0, 1.55],
+        [-0.85, 2.85, 0.4, 1.1],
+        [0.85, 2.9, -0.35, 1.15],
+        [0.15, 4.45, 0.1, 1.0]
+      ];
+      blobs.forEach(([bx, by, bz, r], i) => {
+        const crown = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(r, 1),
+          new THREE.MeshStandardMaterial({ color: leafColors[i % leafColors.length], roughness: 0.78 })
+        );
+        crown.position.set(bx, by, bz);
+        crown.castShadow = true;
+        tree.add(crown);
+      });
+      return tree;
+    }
+
+    function createGrandstand(xPos, zPos, facingSign) {
+      const stand = new THREE.Group();
+      const baseMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.7 });
+      const roofMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.4 });
+      const pillarMat = new THREE.MeshStandardMaterial({ color: 0x94a3b8, metalness: 0.5, roughness: 0.3 });
+
+      // 4 stepped seating tiers
+      for (let tier = 0; tier < 4; tier++) {
+        const step = new THREE.Mesh(new THREE.BoxGeometry(22, 0.95, 1.55), baseMat);
+        step.position.set(0, 0.5 + tier * 0.95, -facingSign * tier * 1.45);
+        step.receiveShadow = true;
+        stand.add(step);
+
+        // Cute tiny cheering spectators on each tier
+        for (let sx = -9.5; sx <= 9.5; sx += 1.55) {
+          if (Math.random() < 0.18) continue;
+          const color = RACER_COLORS[Math.floor(Math.random() * RACER_COLORS.length)];
+          const spec = new THREE.Mesh(
+            new THREE.SphereGeometry(0.42, 8, 8),
+            new THREE.MeshStandardMaterial({ color, roughness: 0.5 })
+          );
+          const baseY = 1.25 + tier * 0.95;
+          spec.position.set(sx + (Math.random() - 0.5) * 0.35, baseY, -facingSign * tier * 1.45);
+          spec.userData = { baseY, phase: Math.random() * Math.PI * 2 };
+          stand.add(spec);
+          animatedProps.crowd.push(spec);
+        }
+      }
+
+      // Canopy Roof
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(23, 0.45, 7.2), roofMat);
+      roof.position.set(0, 6.2, -facingSign * 2.2);
+      roof.rotation.x = facingSign * 0.12;
+      roof.castShadow = true;
+      stand.add(roof);
+
+      [-10.5, 0, 10.5].forEach(px => {
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 6.2, 8), pillarMat);
+        p.position.set(px, 3.1, -facingSign * 4.8);
+        stand.add(p);
+      });
+
+      stand.position.set(xPos, 0, zPos);
+      return stand;
+    }
+
+    function buildTrack(theme, width) {
+      clearGroup(trackGroup);
+      clearGroup(fxGroup);
+      activeEffects = [];
+      trailParticles = [];
+      animatedProps = { waterTex: null, clouds: [], crowd: [], flags: [] };
+
+      const totalLen = TRACK_LENGTH + 55;
+      const centerX = TRACK_LENGTH / 2 + 5;
+
+      // Inviting, cinematic daytime/twilight palettes per theme
+      let bgHex = 0x38bdf8;
+      let fogHex = 0x7dd3fc;
+      let groundHex = 0x22c55e;
+      let railHex = 0xfef08a;
+      let stripeHex = 0xe0f2fe;
+      let sunColor = 0xfef08a;
+
+      if (theme === 'duck') {
+        bgHex = 0x38bdf8;
+        fogHex = 0x93c5fd;
+        groundHex = 0xfde68a; // Sandy tropical beach banks!
+        railHex = 0xf97316;
+        stripeHex = 0xe0f2fe;
+        sunColor = 0xfef08a;
+        hemiLight.color.setHex(0xe0f2fe);
+        hemiLight.groundColor.setHex(0x0284c7);
+        dirLight.color.setHex(0xfffbeb);
+        dirLight.intensity = 1.25;
+      } else if (theme === 'car') {
+        bgHex = 0x1e1b4b; // Vibrant sunset twilight Grand Prix
+        fogHex = 0x312e81;
+        groundHex = 0x14532d;
+        railHex = 0xef4444;
+        stripeHex = 0xf8fafc;
+        sunColor = 0xfb923c;
+        hemiLight.color.setHex(0xfda4af);
+        hemiLight.groundColor.setHex(0x1e293b);
+        dirLight.color.setHex(0xffedd5);
+        dirLight.intensity = 1.18;
+      } else if (theme === 'runner') {
+        bgHex = 0x0ea5e9; // Bright Olympic Stadium blue sky
+        fogHex = 0xbae6fd;
+        groundHex = 0x16a34a;
+        railHex = 0xf8fafc;
+        stripeHex = 0xffffff;
+        sunColor = 0xfef9c3;
+        hemiLight.color.setHex(0xf0f9ff);
+        hemiLight.groundColor.setHex(0x15803d);
+        dirLight.color.setHex(0xffffff);
+        dirLight.intensity = 1.3;
+      } else if (theme === 'horse') {
+        bgHex = 0x60a5fa; // Golden meadow Derby afternoon
+        fogHex = 0xbfdbfe;
+        groundHex = 0x4ade80;
+        railHex = 0xf8fafc;
+        stripeHex = 0xdcfce7;
+        sunColor = 0xfde047;
+        hemiLight.color.setHex(0xfef3c7);
+        hemiLight.groundColor.setHex(0x166534);
+        dirLight.color.setHex(0xfff7ed);
+        dirLight.intensity = 1.28;
+      }
+
+      scene.background = new THREE.Color(bgHex);
+      scene.fog = new THREE.FogExp2(fogHex, 0.0042);
+
+      // Glowing Sun Disc in Sky
+      const sun = new THREE.Mesh(
+        new THREE.SphereGeometry(12, 24, 24),
+        new THREE.MeshBasicMaterial({ color: sunColor })
+      );
+      sun.position.set(TRACK_LENGTH + 75, 58, -75);
+      trackGroup.add(sun);
+
+      // Fluffy 3D Drifting Clouds
+      const cloudMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.9, metalness: 0.0 });
+      for (let i = 0; i < 16; i++) {
+        const cloud = new THREE.Group();
+        const puffs = [
+          [0, 0, 0, 3.2],
+          [-2.8, -0.4, 0.4, 2.3],
+          [2.8, -0.5, -0.3, 2.4],
+          [0.9, 1.3, 0.2, 2.1]
+        ];
+        puffs.forEach(([cx, cy, cz, r]) => {
+          const p = new THREE.Mesh(new THREE.SphereGeometry(r, 12, 10), cloudMat);
+          p.position.set(cx, cy, cz);
+          cloud.add(p);
+        });
+        cloud.position.set(
+          -30 + Math.random() * (TRACK_LENGTH + 110),
+          28 + Math.random() * 18,
+          -65 + Math.random() * 120
+        );
+        cloud.userData = { speed: 0.6 + Math.random() * 1.1 };
+        trackGroup.add(cloud);
+        animatedProps.clouds.push(cloud);
+      }
+
+      // Rolling Distant Hills / Mountains along the far horizon
+      const hillColors = theme === 'car' ? [0x312e81, 0x4338ca] : [0x15803d, 0x16a34a, 0x0d9488];
+      for (let hx = -40; hx <= TRACK_LENGTH + 80; hx += 34) {
+        const hill = new THREE.Mesh(
+          new THREE.ConeGeometry(22 + Math.random() * 14, 16 + Math.random() * 16, 7),
+          new THREE.MeshStandardMaterial({ color: hillColors[Math.floor(Math.random() * hillColors.length)], roughness: 0.92 })
+        );
+        hill.position.set(hx, 6, -width / 2 - 42 - Math.random() * 18);
+        trackGroup.add(hill);
+      }
+
+      // Surrounding Terrain
+      const envGeo = new THREE.PlaneGeometry(totalLen + 220, 300);
+      const envMat = new THREE.MeshStandardMaterial({ color: groundHex, roughness: 0.92 });
+      const envPlane = new THREE.Mesh(envGeo, envMat);
+      envPlane.rotation.x = -Math.PI / 2;
+      envPlane.position.set(centerX, -0.38, 0);
+      envPlane.receiveShadow = true;
+      trackGroup.add(envPlane);
+
+      // Main Track Surface with Procedural Texture
+      const trackTex = createProceduralTrackTexture(theme);
+      if (theme === 'duck') animatedProps.waterTex = trackTex;
+      const trackGeo = new THREE.BoxGeometry(totalLen, 0.65, width);
+      const trackMat = new THREE.MeshStandardMaterial({
+        map: trackTex,
+        roughness: theme === 'duck' ? 0.14 : 0.78,
+        metalness: theme === 'duck' ? 0.22 : 0.05
+      });
+      const trackMesh = new THREE.Mesh(trackGeo, trackMat);
+      trackMesh.position.set(centerX, -0.32, 0);
+      trackMesh.receiveShadow = true;
+      trackGroup.add(trackMesh);
+
+      // Side Rails / Red-White Racing Kerbs / Pool Edges
+      if (theme === 'car') {
+        for (let kx = -15; kx < TRACK_LENGTH + 30; kx += 4) {
+          const isRed = Math.floor((kx + 15) / 4) % 2 === 0;
+          const kerbMat = new THREE.MeshStandardMaterial({ color: isRed ? 0xef4444 : 0xffffff, roughness: 0.5 });
+          [-width / 2 - 0.5, width / 2 + 0.5].forEach(kz => {
+            const kerb = new THREE.Mesh(new THREE.BoxGeometry(4, 0.35, 1.0), kerbMat);
+            kerb.position.set(kx + 2, 0.08, kz);
+            trackGroup.add(kerb);
+          });
+        }
+      } else {
+        const railGeo = new THREE.BoxGeometry(totalLen, 0.68, 0.6);
+        const railMat = new THREE.MeshStandardMaterial({ color: railHex, roughness: 0.45 });
+        const railLeft = new THREE.Mesh(railGeo, railMat);
+        railLeft.position.set(centerX, 0.28, -width / 2 - 0.3);
+        const railRight = new THREE.Mesh(railGeo, railMat);
+        railRight.position.set(centerX, 0.28, width / 2 + 0.3);
+        trackGroup.add(railLeft, railRight);
+      }
+
+      // Lane Dividers (dashed for cars, crisp white for runner, subtle buoys for duck)
+      const laneCount = Math.min(10, Math.max(4, Math.floor(width / 3)));
+      const laneMat = new THREE.MeshBasicMaterial({ color: stripeHex, transparent: true, opacity: theme === 'duck' ? 0.35 : 0.75 });
+      for (let i = 1; i < laneCount; i++) {
+        const z = -width / 2 + (width / laneCount) * i;
+        if (theme === 'car') {
+          for (let dx = 4; dx < TRACK_LENGTH - 4; dx += 8) {
+            const dash = new THREE.Mesh(new THREE.PlaneGeometry(3.8, 0.2), laneMat);
+            dash.rotation.x = -Math.PI / 2;
+            dash.position.set(dx, 0.03, z);
+            trackGroup.add(dash);
+          }
+        } else {
+          const line = new THREE.Mesh(new THREE.PlaneGeometry(TRACK_LENGTH, 0.14), laneMat);
+          line.rotation.x = -Math.PI / 2;
+          line.position.set(TRACK_LENGTH / 2, 0.03, z);
+          trackGroup.add(line);
+        }
+      }
+
+      // Cheering Stadium Grandstands along the far side of the track!
+      [28, 78, 132].forEach(gx => {
+        trackGroup.add(createGrandstand(gx, -width / 2 - 7.8, 1));
+      });
+
+      // Distance Marker Signs (25%, 50%, 75%)
+      [
+        { pct: 0.25, label: '25% ▶' },
+        { pct: 0.50, label: '50% HALFWAY!' },
+        { pct: 0.75, label: '75% โค้งสุดท้าย!' }
+      ].forEach(m => {
+        const mx = TRACK_LENGTH * m.pct;
+        const post = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.14, 0.16, 4.2, 8),
+          new THREE.MeshStandardMaterial({ color: 0xe2e8f0 })
+        );
+        post.position.set(mx, 2.1, -width / 2 - 2.2);
+        const sign = new THREE.Mesh(
+          new THREE.BoxGeometry(4.8, 1.35, 0.22),
+          new THREE.MeshBasicMaterial({ map: createBannerSignTexture(m.label, '#0f172a', '#38bdf8') })
+        );
+        sign.position.set(mx, 4.2, -width / 2 - 2.2);
+        trackGroup.add(post, sign);
+      });
+
+      // Roadside Trees, Floodlights & Colorful Pennant Flags
+      for (let x = -4; x <= TRACK_LENGTH + 18; x += 16) {
+        [-width / 2 - 3.0, width / 2 + 3.0].forEach((z, sideIdx) => {
+          if (theme === 'car' || (sideIdx === 1 && x % 32 === 0)) {
+            const pole = new THREE.Mesh(
+              new THREE.CylinderGeometry(0.16, 0.22, 7.2, 8),
+              new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.6 })
+            );
+            pole.position.set(x, 3.6, z);
+            const lampHead = new THREE.Mesh(
+              new THREE.BoxGeometry(1.1, 0.4, 0.7),
+              new THREE.MeshBasicMaterial({ color: theme === 'car' ? 0x38bdf8 : 0xfef08a })
+            );
+            lampHead.position.set(x, 7.2, z);
+            trackGroup.add(pole, lampHead);
+          } else {
+            const tree = createStylizedTree(theme);
+            tree.position.set(x, 0, z + (sideIdx === 0 ? -1.4 : 1.4));
+            const s = 0.85 + Math.random() * 0.45;
+            tree.scale.setScalar(s);
+            trackGroup.add(tree);
+          }
+
+          // Festive fluttering flag on rail
+          const flagPole = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.06, 0.06, 3.2, 6),
+            new THREE.MeshStandardMaterial({ color: 0xf8fafc })
+          );
+          const fz = sideIdx === 0 ? -width / 2 - 0.55 : width / 2 + 0.55;
+          flagPole.position.set(x + 6, 1.6, fz);
+          const flag = new THREE.Mesh(
+            new THREE.PlaneGeometry(1.4, 0.85),
+            new THREE.MeshStandardMaterial({
+              color: RACER_COLORS[Math.abs(Math.floor(x)) % RACER_COLORS.length],
+              side: THREE.DoubleSide
+            })
+          );
+          flag.position.set(x + 6.7, 2.75, fz);
+          flag.userData = { phase: x * 0.3 };
+          trackGroup.add(flagPole, flag);
+          animatedProps.flags.push(flag);
+        });
+      }
+
+      // Start Line Strip & Start Gate Banner
+      const startLine = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.6, width),
+        new THREE.MeshBasicMaterial({ color: 0xffffff })
+      );
+      startLine.rotation.x = -Math.PI / 2;
+      startLine.position.set(0, 0.04, 0);
+      trackGroup.add(startLine);
+
+      const startArchMat = new THREE.MeshStandardMaterial({ color: 0x10b981, roughness: 0.35 });
+      [-width / 2 - 0.7, width / 2 + 0.7].forEach(sz => {
+        const sp = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.45, 7.5, 12), startArchMat);
+        sp.position.set(0, 3.75, sz);
+        trackGroup.add(sp);
+      });
+      const startBanner = new THREE.Mesh(
+        new THREE.BoxGeometry(0.8, 1.6, width + 1.8),
+        new THREE.MeshBasicMaterial({ map: createBannerSignTexture('🚦 START 🚦', '#065f46', '#34d399') })
+      );
+      startBanner.position.set(0, 7.4, 0);
+      trackGroup.add(startBanner);
+
+      // Checkered Finish Line Strip
+      const checkTex = createCheckeredTexture(1, 8);
+      const finishStrip = new THREE.Mesh(
+        new THREE.PlaneGeometry(3.6, width),
+        new THREE.MeshBasicMaterial({ map: checkTex })
+      );
+      finishStrip.rotation.x = -Math.PI / 2;
+      finishStrip.position.set(TRACK_LENGTH, 0.05, 0);
+      trackGroup.add(finishStrip);
+
+      // Grand Finish Arch with Gold Pillars & Glowing FINISH Banner
+      const archPillarGeo = new THREE.CylinderGeometry(0.55, 0.75, 10.5, 16);
+      const archMat = new THREE.MeshStandardMaterial({ color: 0xf59e0b, metalness: 0.55, roughness: 0.25 });
+      const pLeft = new THREE.Mesh(archPillarGeo, archMat);
+      pLeft.position.set(TRACK_LENGTH, 5.25, -width / 2 - 0.8);
+      const pRight = new THREE.Mesh(archPillarGeo, archMat);
+      pRight.position.set(TRACK_LENGTH, 5.25, width / 2 + 0.8);
+
+      const bannerGeo = new THREE.BoxGeometry(1.4, 2.6, width + 2.8);
+      const finishBannerTex = createBannerSignTexture('🏁 FINISH LINE 🏁', '#0f172a', '#fbbf24');
+      const bannerMat = [
+        new THREE.MeshBasicMaterial({ map: finishBannerTex }),
+        new THREE.MeshBasicMaterial({ map: finishBannerTex }),
+        new THREE.MeshBasicMaterial({ map: checkTex }),
+        new THREE.MeshBasicMaterial({ map: checkTex }),
+        new THREE.MeshBasicMaterial({ map: checkTex }),
+        new THREE.MeshBasicMaterial({ map: checkTex })
+      ];
+      const banner = new THREE.Mesh(bannerGeo, bannerMat);
+      banner.position.set(TRACK_LENGTH, 10.2, 0);
+      trackGroup.add(pLeft, pRight, banner);
+    }
+
+    function createNameSprite(name) {
+      const canvas = document.createElement('canvas');
+      canvas.width = 300;
+      canvas.height = 76;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = 'rgba(15, 23, 42, 0.88)';
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+      ctx.lineWidth = 4;
+      const r = 22, x = 8, y = 10, w = 284, h = 56;
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      ctx.font = 'bold 28px Prompt, Kanit, sans-serif';
+      ctx.textAlign = 'center';
+      ctx.textBaseline = 'middle';
+      ctx.fillStyle = '#ffffff';
+      const txt = name.length > 13 ? name.slice(0, 12) + '…' : name;
+      ctx.fillText(txt, 150, 39);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.minFilter = THREE.LinearFilter;
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false }));
+      sprite.scale.set(3.8, 0.96, 1);
+      sprite.position.y = 3.65;
+      sprite.renderOrder = 10;
+      return sprite;
+    }
+
+    // Helper: Cute Chibi Sparkling Eyes + Rosy Pink Cheeks (facing +X)
+    function addChibiFaceFeatures(parent, headCenterX, headCenterY, headRadius) {
+      const darkMat = new THREE.MeshBasicMaterial({ color: 0x0f172a });
+      const whiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+      const blushMat = new THREE.MeshBasicMaterial({ color: 0xf472b6, transparent: true, opacity: 0.72 });
+
+      [-1, 1].forEach(side => {
+        // Big glossy chibi eye
+        const eye = new THREE.Mesh(new THREE.SphereGeometry(headRadius * 0.21, 12, 10), darkMat);
+        eye.position.set(headCenterX + headRadius * 0.82, headCenterY + headRadius * 0.08, side * headRadius * 0.36);
+        eye.scale.set(0.55, 1.15, 0.95);
+        parent.add(eye);
+
+        // Anime/Chibi white eye highlight sparkle
+        const sparkle = new THREE.Mesh(new THREE.SphereGeometry(headRadius * 0.075, 8, 8), whiteMat);
+        sparkle.position.set(headCenterX + headRadius * 0.93, headCenterY + headRadius * 0.16, side * headRadius * 0.33);
+        parent.add(sparkle);
+
+        // Cute pink rosy cheek blush
+        const cheek = new THREE.Mesh(new THREE.SphereGeometry(headRadius * 0.16, 10, 8), blushMat);
+        cheek.position.set(headCenterX + headRadius * 0.78, headCenterY - headRadius * 0.18, side * headRadius * 0.54);
+        cheek.scale.set(0.45, 0.65, 1.0);
+        parent.add(cheek);
+      });
+    }
+
+    function createRacerMesh(theme, colorHex) {
+      const meshGroup = new THREE.Group();
+      const mainMat = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.32, metalness: 0.08 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xffedd5, roughness: 0.48 });
+      const whiteMat = new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.35 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.55 });
+      const orangeMat = new THREE.MeshStandardMaterial({ color: 0xfb923c, roughness: 0.35 });
+      const hairColors = [0x1e293b, 0x78350f, 0xd97706, 0xbe123c, 0x4338ca];
+      const hairMat = new THREE.MeshStandardMaterial({ color: hairColors[colorHex % hairColors.length], roughness: 0.6 });
+
+      if (theme === 'duck') {
+        // 🦆 CHIBI RUBBER DUCK sitting on a cute swim ring!
+        const swimRing = new THREE.Mesh(
+          new THREE.TorusGeometry(0.92, 0.28, 12, 24),
+          new THREE.MeshStandardMaterial({ color: (colorHex ^ 0x33aa55), roughness: 0.25 })
+        );
+        swimRing.rotation.x = Math.PI / 2;
+        swimRing.position.set(0, 0.32, 0);
+        meshGroup.add(swimRing);
+
+        // Chubby round chibi body
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.74, 18, 14), mainMat);
+        body.scale.set(1.12, 0.85, 0.98);
+        body.position.set(-0.08, 0.72, 0);
+        body.castShadow = true;
+
+        // Oversized cute chibi head
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.76, 18, 16), mainMat);
+        head.position.set(0.38, 1.56, 0);
+        head.castShadow = true;
+
+        // Cute feather tuft on top of head
+        const tuft = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.42, 8), mainMat);
+        tuft.position.set(0.32, 2.38, 0);
+        tuft.rotation.z = 0.25;
+
+        // Rounded cute chibi beak
+        const beak = new THREE.Mesh(new THREE.SphereGeometry(0.26, 12, 10), orangeMat);
+        beak.scale.set(1.35, 0.55, 1.15);
+        beak.position.set(1.12, 1.44, 0);
+
+        // Flapping chibi wings
+        const wingGeo = new THREE.SphereGeometry(0.36, 10, 10);
+        wingGeo.scale(1.15, 0.45, 0.65);
+        const wingL = new THREE.Mesh(wingGeo, mainMat);
+        wingL.position.set(-0.05, 0.88, -0.78);
+        wingL.name = 'wingL';
+        const wingR = new THREE.Mesh(wingGeo, mainMat);
+        wingR.position.set(-0.05, 0.88, 0.78);
+        wingR.name = 'wingR';
+
+        meshGroup.add(body, head, tuft, beak, wingL, wingR);
+        addChibiFaceFeatures(meshGroup, 0.38, 1.56, 0.76);
+
+      } else if (theme === 'car') {
+        // 🏎️ CHIBI KART + OVERSIZED-HEAD CUTE DRIVER
+        const chassis = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.52, 1.25), mainMat);
+        chassis.position.set(0, 0.55, 0);
+        chassis.castShadow = true;
+
+        const nose = new THREE.Mesh(new THREE.SphereGeometry(0.62, 14, 12), mainMat);
+        nose.scale.set(1.15, 0.52, 1.0);
+        nose.position.set(1.0, 0.48, 0);
+
+        // Glowing headlights
+        [-0.38, 0.38].forEach(hz => {
+          const light = new THREE.Mesh(
+            new THREE.SphereGeometry(0.16, 10, 10),
+            new THREE.MeshBasicMaterial({ color: 0xfef08a })
+          );
+          light.position.set(1.55, 0.55, hz);
+          meshGroup.add(light);
+        });
+
+        // Chunky chibi wheels with shiny rims
+        const wheelGeo = new THREE.CylinderGeometry(0.38, 0.38, 0.32, 14);
+        wheelGeo.rotateX(Math.PI / 2);
+        const rimGeo = new THREE.CylinderGeometry(0.2, 0.2, 0.34, 10);
+        rimGeo.rotateX(Math.PI / 2);
+        const wheelPos = [[0.72, 0.38, 0.72], [0.72, 0.38, -0.72], [-0.72, 0.38, 0.72], [-0.72, 0.38, -0.72]];
+        wheelPos.forEach(([wx, wy, wz]) => {
+          const w = new THREE.Mesh(wheelGeo, darkMat);
+          w.position.set(wx, wy, wz);
+          const r = new THREE.Mesh(rimGeo, whiteMat);
+          r.position.set(wx, wy, wz);
+          meshGroup.add(w, r);
+        });
+
+        // Rear cute spoiler
+        const spoiler = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.5, 1.38), whiteMat);
+        spoiler.position.set(-1.02, 1.02, 0);
+
+        // Chibi Driver sitting inside!
+        const driverBody = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.42, 0.62, 12), whiteMat);
+        driverBody.position.set(-0.1, 1.05, 0);
+        const driverHead = new THREE.Mesh(new THREE.SphereGeometry(0.68, 18, 16), skinMat);
+        driverHead.position.set(-0.08, 1.85, 0);
+        driverHead.castShadow = true;
+
+        // Glossy Chibi Racing Helmet dome
+        const helmet = new THREE.Mesh(
+          new THREE.SphereGeometry(0.74, 18, 14, 0, Math.PI * 2, 0, Math.PI * 0.62),
+          mainMat
+        );
+        helmet.position.set(-0.08, 1.9, 0);
+        helmet.rotation.z = 0.22;
+
+        meshGroup.add(chassis, nose, spoiler, driverBody, driverHead, helmet);
+        addChibiFaceFeatures(meshGroup, -0.08, 1.82, 0.68);
+
+      } else if (theme === 'runner') {
+        // 🏃 ADORABLE CHIBI SPRINTER (Big Head, Headband, Tiny Fast Limbs)
+        const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.44, 0.72, 14), mainMat);
+        torso.position.set(0, 0.92, 0);
+        torso.rotation.z = -0.15;
+        torso.castShadow = true;
+
+        // Oversized Chibi Head
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.74, 18, 16), skinMat);
+        head.position.set(0.12, 1.92, 0);
+        head.castShadow = true;
+
+        // Cute Hair Cap + Spiky Bangs
+        const hair = new THREE.Mesh(
+          new THREE.SphereGeometry(0.77, 16, 14, 0, Math.PI * 2, 0, Math.PI * 0.58),
+          hairMat
+        );
+        hair.position.set(0.08, 1.96, 0);
+        hair.rotation.z = 0.25;
+
+        // Sporty Headband with fluttering ribbon
+        const band = new THREE.Mesh(
+          new THREE.TorusGeometry(0.74, 0.09, 8, 22),
+          new THREE.MeshBasicMaterial({ color: 0xef4444 })
+        );
+        band.rotation.x = Math.PI / 2;
+        band.rotation.y = 0.15;
+        band.position.set(0.12, 2.22, 0);
+
+        // Chibi Arms
+        const armGeo = new THREE.CylinderGeometry(0.13, 0.12, 0.52, 8);
+        const armL = new THREE.Mesh(armGeo, skinMat);
+        armL.position.set(0, 0.98, -0.5);
+        armL.name = 'armL';
+        const armR = new THREE.Mesh(armGeo, skinMat);
+        armR.position.set(0, 0.98, 0.5);
+        armR.name = 'armR';
+
+        // Cute Stubby Chibi Legs + Sneakers
+        const legGeo = new THREE.CylinderGeometry(0.16, 0.14, 0.52, 8);
+        const legL = new THREE.Mesh(legGeo, darkMat);
+        legL.position.set(0, 0.34, -0.22);
+        legL.name = 'legL';
+        const legR = new THREE.Mesh(legGeo, darkMat);
+        legR.position.set(0, 0.34, 0.22);
+        legR.name = 'legR';
+
+        meshGroup.add(torso, head, hair, band, armL, armR, legL, legR);
+        addChibiFaceFeatures(meshGroup, 0.12, 1.9, 0.74);
+
+      } else if (theme === 'horse') {
+        // 🐎 CHIBI PONY + CUTE CHIBI JOCKEY
+        const horseColors = [0xb45309, 0x92400e, 0xd97706, 0xfef3c7, 0x78350f];
+        const ponyMat = new THREE.MeshStandardMaterial({ color: horseColors[colorHex % horseColors.length], roughness: 0.55 });
+        const maneMat = new THREE.MeshStandardMaterial({ color: 0x451a03, roughness: 0.7 });
+
+        // Round chubby chibi pony body
+        const body = new THREE.Mesh(new THREE.SphereGeometry(0.75, 16, 14), ponyMat);
+        body.scale.set(1.35, 0.85, 0.85);
+        body.position.set(0, 0.95, 0);
+        body.castShadow = true;
+
+        // Big cute chibi pony head
+        const ponyHead = new THREE.Mesh(new THREE.SphereGeometry(0.58, 16, 14), ponyMat);
+        ponyHead.scale.set(1.2, 1.0, 0.95);
+        ponyHead.position.set(1.02, 1.56, 0);
+        ponyHead.castShadow = true;
+
+        // Cute upright pony ears
+        [-0.25, 0.25].forEach(ez => {
+          const ear = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.38, 8), ponyMat);
+          ear.position.set(0.86, 2.2, ez);
+          meshGroup.add(ear);
+        });
+
+        // Fluffy tail
+        const tail = new THREE.Mesh(new THREE.SphereGeometry(0.32, 10, 10), maneMat);
+        tail.scale.set(1.4, 0.8, 0.8);
+        tail.position.set(-1.12, 1.08, 0);
+
+        // Chibi Pony Legs
+        const legGeo = new THREE.CylinderGeometry(0.14, 0.12, 0.65, 8);
+        const legF = new THREE.Mesh(legGeo, ponyMat);
+        legF.position.set(0.52, 0.35, 0);
+        legF.name = 'legL';
+        const legB = new THREE.Mesh(legGeo, ponyMat);
+        legB.position.set(-0.52, 0.35, 0);
+        legB.name = 'legR';
+
+        // Cute Chibi Jockey on top
+        const jockeyBody = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.32, 0.52, 10), mainMat);
+        jockeyBody.position.set(-0.08, 1.68, 0);
+        const jockeyHead = new THREE.Mesh(new THREE.SphereGeometry(0.52, 16, 14), skinMat);
+        jockeyHead.position.set(-0.04, 2.34, 0);
+        const jockeyCap = new THREE.Mesh(
+          new THREE.SphereGeometry(0.56, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.55),
+          mainMat
+        );
+        jockeyCap.position.set(-0.04, 2.38, 0);
+
+        meshGroup.add(body, ponyHead, tail, legF, legB, jockeyBody, jockeyHead, jockeyCap);
+        addChibiFaceFeatures(meshGroup, 1.06, 1.56, 0.58);
+        addChibiFaceFeatures(meshGroup, -0.04, 2.32, 0.52);
+      }
+
+      // Boost flame/aura indicator (hidden unless boosting)
+      const aura = new THREE.Mesh(
+        new THREE.ConeGeometry(0.62, 1.9, 12),
+        new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.86 })
+      );
+      aura.rotation.z = Math.PI / 2;
+      aura.position.set(-1.75, 0.85, 0);
+      aura.visible = false;
+      aura.name = 'boostAura';
+      meshGroup.add(aura);
+
+      return meshGroup;
+    }
+
+    function buildTrackAndRacers() {
+      const validNames = state.names.map(n => n.trim()).filter(Boolean);
+      const count = Math.max(2, validNames.length);
+      trackWidth = Math.max(18, Math.min(38, count * 1.05));
+
+      buildTrack(state.theme, trackWidth);
+      clearGroup(racerGroup);
+      racers = [];
+      state.finishedRacers = [];
+
+      const usableWidth = trackWidth - 3.2;
+      const baseSpeed = TRACK_LENGTH / state.duration;
+
+      validNames.forEach((name, idx) => {
+        const group = new THREE.Group();
+        const color = RACER_COLORS[idx % RACER_COLORS.length];
+        const model = createRacerMesh(state.theme, color);
+        const label = createNameSprite(name);
+
+        group.add(model);
+        group.add(label);
+
+        const z = count === 1 ? 0 : -usableWidth / 2 + (usableWidth / (count - 1)) * idx;
+        group.position.set(-1.2, 0, z);
+        racerGroup.add(group);
+
+        racers.push({
+          id: idx,
+          name,
+          group,
+          model,
+          label,
+          baseZ: z,
+          baseSpeed: baseSpeed * (0.9 + Math.random() * 0.2),
+          speed: 0,
+          paceTimer: 0.4 + Math.random() * 1.2,
+          paceFactor: 1.0,
+          animPhase: Math.random() * Math.PI * 2,
+          boostTimer: 0,
+          stumbleTimer: 0,
+          stormTimer: 0,
+          finished: false,
+          finishRank: 9999
+        });
+      });
+
+      camOrbit.targetLookAt.set(6, 1.5, 0);
+      camOrbit.currentLookAt.set(6, 1.5, 0);
+      updateRaceHUD();
+    }
+
+    function bindCameraControls(domEl) {
+      const onStart = (x, y) => {
+        camOrbit.isDragging = true;
+        camOrbit.lastX = x;
+        camOrbit.lastY = y;
+      };
+      const onMove = (x, y) => {
+        if (!camOrbit.isDragging) return;
+        const dx = x - camOrbit.lastX;
+        const dy = y - camOrbit.lastY;
+        camOrbit.lastX = x;
+        camOrbit.lastY = y;
+        camOrbit.theta -= dx * 0.0065;
+        camOrbit.phi = Math.max(0.32, Math.min(1.42, camOrbit.phi - dy * 0.0065));
+      };
+      const onEnd = () => { camOrbit.isDragging = false; };
+
+      domEl.addEventListener('mousedown', e => onStart(e.clientX, e.clientY));
+      window.addEventListener('mousemove', e => onMove(e.clientX, e.clientY));
+      window.addEventListener('mouseup', onEnd);
+
+      domEl.addEventListener('wheel', e => {
+        camOrbit.targetRadius = Math.max(15, Math.min(68, camOrbit.targetRadius + e.deltaY * 0.028));
+      }, { passive: true });
+
+      domEl.addEventListener('touchstart', e => {
+        if (e.touches.length === 1) onStart(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      domEl.addEventListener('touchmove', e => {
+        if (e.touches.length === 1) onMove(e.touches[0].clientX, e.touches[0].clientY);
+      }, { passive: true });
+      domEl.addEventListener('touchend', onEnd);
+    }
+
+    /*************************************************************************
+     * 6. RACE LOGIC, RANDOM ITEMS (BOOST / ROCK / STORM) & PHOTO FINISH
+     *************************************************************************/
+    function startRaceSequence() {
+      warmUpSpeech();
+      sfx.init();
+      sfx.playClick();
+
+      const validNames = state.names.map(n => n.trim()).filter(Boolean);
+      if (validNames.length < Math.max(2, state.winnerCount)) {
+        showToast(`ต้องมีรายชื่ออย่างน้อย ${Math.max(2, state.winnerCount)} คน`, 'warning');
+        return;
+      }
+
+      if (state.phase === 'finished') {
+        resetTrack(false);
+      }
+
+      state.phase = 'countdown';
+      document.getElementById('btn-start-race').classList.add('hidden');
+      document.getElementById('theme-switcher').classList.add('opacity-50', 'pointer-events-none');
+      document.getElementById('event-feed').innerHTML = '';
+
+      const overlay = document.getElementById('countdown-overlay');
+      const txt = document.getElementById('countdown-text');
+      overlay.classList.remove('hidden');
+      overlay.classList.add('flex');
+
+      const steps = ['3', '2', '1', 'GO! 🏁'];
+      let idx = 0;
+
+      const showStep = () => {
+        if (state.phase !== 'countdown') {
+          overlay.classList.add('hidden');
+          overlay.classList.remove('flex');
+          return;
+        }
+        const label = steps[idx];
+        const isGo = idx === steps.length - 1;
+        txt.textContent = label;
+        txt.className = `countdown-pop font-display font-black text-8xl sm:text-9xl ${isGo ? 'text-emerald-300 drop-shadow-[0_0_50px_rgba(52,211,153,0.95)]' : 'text-amber-300 drop-shadow-[0_0_45px_rgba(245,158,11,0.9)]'}`;
+        // Force reflow for animation restart
+        void txt.offsetWidth;
+        sfx.playCountdownBeep(isGo);
+
+        idx++;
+        if (idx < steps.length) {
+          setTimeout(showStep, 760);
+        } else {
+          setTimeout(() => {
+            overlay.classList.add('hidden');
+            overlay.classList.remove('flex');
+            beginActualRace();
+          }, 520);
+        }
+      };
+
+      showStep();
+    }
+
+    function beginActualRace() {
+      state.phase = 'racing';
+      state.raceElapsed = 0;
+      state.timeScale = 1.0;
+      state.nextEventTimer = 1.2;
+      state.finishedRacers = [];
+
+      document.getElementById('btn-trigger-chaos').classList.remove('hidden');
+      document.getElementById('btn-skip-race').classList.remove('hidden');
+      setPhaseBadge('🔥 กำลังซิ่งเดือด! ระวังไอเทมป่วนสนาม', true);
+    }
+
+    function resetTrack(playSound = true) {
+      if (playSound) sfx.playClick();
+      stopThaiSpeech();
+      state.phase = 'idle';
+      state.timeScale = 1.0;
+      state.raceElapsed = 0;
+      state.cameraShake = 0;
+      state.finishedRacers = [];
+
+      document.getElementById('photofinish-overlay').classList.remove('active');
+      document.getElementById('btn-start-race').classList.remove('hidden');
+      document.getElementById('btn-trigger-chaos').classList.add('hidden');
+      document.getElementById('btn-skip-race').classList.add('hidden');
+      document.getElementById('theme-switcher').classList.remove('opacity-50', 'pointer-events-none');
+      document.getElementById('event-feed').innerHTML = '';
+      setPhaseBadge('', false);
+
+      buildTrackAndRacers();
+    }
+
+    function skipToFinish() {
+      if (state.phase !== 'racing') return;
+      sfx.playClick();
+      const unfinished = racers.filter(r => !r.finished);
+      // Randomize remaining order slightly with current progress weight
+      unfinished.sort((a, b) => (b.group.position.x + Math.random() * 25) - (a.group.position.x + Math.random() * 25));
+
+      for (const r of unfinished) {
+        if (state.finishedRacers.length >= state.winnerCount) break;
+        r.group.position.x = TRACK_LENGTH + 2;
+        r.finished = true;
+        r.finishRank = state.finishedRacers.length + 1;
+        state.finishedRacers.push(r);
+      }
+      updateRaceHUD();
+      finishRace();
+    }
+
+    function spawnTrackEffect(type, racer) {
+      const pos = racer.group.position;
+      if (type === 'rock') {
+        const rock = new THREE.Mesh(
+          new THREE.DodecahedronGeometry(0.68, 0),
+          new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.9 })
+        );
+        rock.position.set(pos.x + 1.0, 0.55, pos.z);
+        fxGroup.add(rock);
+        activeEffects.push({ type: 'rock', mesh: rock, life: 1.5 });
+      } else if (type === 'storm') {
+        const tornado = new THREE.Group();
+        for (let i = 0; i < 4; i++) {
+          const ring = new THREE.Mesh(
+            new THREE.TorusGeometry(0.7 + i * 0.45, 0.14, 8, 20),
+            new THREE.MeshBasicMaterial({ color: 0xc084fc, transparent: true, opacity: 0.75 })
+          );
+          ring.rotation.x = Math.PI / 2;
+          ring.position.y = 0.6 + i * 1.15;
+          tornado.add(ring);
+        }
+        tornado.position.set(pos.x, 0, pos.z);
+        fxGroup.add(tornado);
+        activeEffects.push({ type: 'storm', mesh: tornado, life: 1.4 });
+      }
+    }
+
+    function triggerRandomItemEvent(forced = false) {
+      const active = racers.filter(r => !r.finished);
+      if (active.length < 2) return;
+
+      // Sort by current position (index 0 = leader)
+      const sorted = [...active].sort((a, b) => b.group.position.x - a.group.position.x);
+      const roll = Math.random();
+
+      if (roll < 0.44) {
+        // ⚡ BOOST! Favor racers in the chasing pack for exciting comebacks
+        const startIdx = sorted.length > 3 ? Math.floor(Math.random() * Math.min(sorted.length - 1, Math.ceil(sorted.length * 0.75))) + 1 : Math.floor(Math.random() * sorted.length);
+        const target = sorted[Math.min(startIdx, sorted.length - 1)];
+        target.boostTimer = 1.65;
+        target.stumbleTimer = 0;
+        target.stormTimer = 0;
+        sfx.playBoost();
+        addEventFeed('⚡', target.name, 'เก็บเทอร์โบ! พุ่งทะยานแซงหน้า!', 'text-sky-300');
+
+      } else if (roll < 0.75) {
+        // 🪨 STUMBLE / ROCK! Frequently hits top 40% to shake up leadership
+        const topPoolSize = Math.max(1, Math.ceil(sorted.length * 0.4));
+        const target = sorted[Math.floor(Math.random() * topPoolSize)];
+        target.stumbleTimer = 1.35;
+        target.boostTimer = 0;
+        sfx.playStumble();
+        spawnTrackEffect('rock', target);
+        addEventFeed('🪨', target.name, 'สะดุดหินเสียจังหวะ!', 'text-rose-300');
+
+      } else {
+        // 🌪️ WIND STORM! Hits the leader (or top 2) with dramatic gust
+        const hitCount = Math.min(sorted.length, forced ? 2 : 1);
+        sfx.playStorm();
+        state.cameraShake = 0.45;
+        for (let i = 0; i < hitCount; i++) {
+          const target = sorted[i];
+          target.stormTimer = 1.35;
+          target.boostTimer = 0;
+          spawnTrackEffect('storm', target);
+          addEventFeed('🌪️', target.name, 'โดนพายุพัดปลิว ชะลอความเร็ว!', 'text-purple-300');
+        }
+      }
+    }
+
+    function updateRaceLogic(rawDt) {
+      if (state.phase !== 'racing') return;
+
+      const dt = rawDt * state.timeScale;
+      state.raceElapsed += rawDt;
+
+      // Schedule random chaos events
+      state.nextEventTimer -= rawDt;
+      if (state.nextEventTimer <= 0) {
+        triggerRandomItemEvent(false);
+        const intervalMap = { low: 2.3, normal: 1.25, extreme: 0.62 };
+        const baseInterval = intervalMap[state.chaosLevel] || 1.25;
+        state.nextEventTimer = baseInterval * (0.7 + Math.random() * 0.65);
+      }
+
+      let leaderX = 0;
+      const baseTrackSpeed = TRACK_LENGTH / state.duration;
+
+      for (const r of racers) {
+        if (r.finished) {
+          // Gently coast past finish line
+          r.speed = THREE.MathUtils.lerp(r.speed, 2.5, dt * 2.5);
+          r.group.position.x += r.speed * dt;
+          continue;
+        }
+
+        // Periodic pace fluctuation
+        r.paceTimer -= dt;
+        if (r.paceTimer <= 0) {
+          r.paceFactor = 0.72 + Math.random() * 0.62;
+          r.paceTimer = 0.45 + Math.random() * 1.1;
+        }
+
+        let targetSpeed = r.baseSpeed * r.paceFactor;
+
+        // Subtle rubber-banding so pack stays competitive until the end
+        if (leaderX > 25 && (leaderX - r.group.position.x) > 18) {
+          targetSpeed *= 1.18;
+        }
+
+        // Apply active item effects
+        const aura = r.model.getObjectByName('boostAura');
+        if (r.boostTimer > 0) {
+          r.boostTimer -= rawDt;
+          targetSpeed = baseTrackSpeed * 1.95;
+          if (aura) aura.visible = true;
+        } else {
+          if (aura) aura.visible = false;
+        }
+
+        if (r.stumbleTimer > 0) {
+          r.stumbleTimer -= rawDt;
+          targetSpeed = baseTrackSpeed * 0.16;
+          r.model.rotation.y += rawDt * 12;
+        } else if (r.stormTimer > 0) {
+          r.stormTimer -= rawDt;
+          targetSpeed = -baseTrackSpeed * 0.25;
+          r.model.rotation.y -= rawDt * 15;
+          r.group.position.y = 0.8 + Math.sin(clock.elapsedTime * 16) * 0.3;
+        } else {
+          r.model.rotation.y = THREE.MathUtils.lerp(r.model.rotation.y, 0, rawDt * 8);
+        }
+
+        r.speed = THREE.MathUtils.lerp(r.speed, targetSpeed, dt * 4.5);
+        r.group.position.x = Math.max(-1.5, r.group.position.x + r.speed * dt);
+
+        if (r.group.position.x > leaderX) {
+          leaderX = r.group.position.x;
+        }
+
+        // Check finish line crossing
+        if (r.group.position.x >= TRACK_LENGTH) {
+          r.finished = true;
+          r.finishRank = state.finishedRacers.length + 1;
+          state.finishedRacers.push(r);
+          addEventFeed('🏁', r.name, `เข้าเส้นชัยอันดับที่ ${r.finishRank}!`, 'text-emerald-300');
+
+          if (state.finishedRacers.length >= state.winnerCount) {
+            finishRace();
+            return;
+          }
+        }
+      }
+
+      // Dramatic Photo-Finish Slow-Mo when leader is in the final 10%
+      const progress = leaderX / TRACK_LENGTH;
+      if (progress >= 0.89 && state.finishedRacers.length < state.winnerCount) {
+        state.timeScale = THREE.MathUtils.lerp(state.timeScale, 0.45, rawDt * 4);
+        document.getElementById('photofinish-overlay').classList.add('active');
+        setPhaseBadge('📸 โค้งสุดท้าย! PHOTO FINISH!', true);
+      } else {
+        state.timeScale = THREE.MathUtils.lerp(state.timeScale, 1.0, rawDt * 4);
+        document.getElementById('photofinish-overlay').classList.remove('active');
+      }
+
+      // Update camera target to follow leader or wide pack
+      if (state.camMode === 'leader') {
+        camOrbit.targetLookAt.x = THREE.MathUtils.lerp(camOrbit.targetLookAt.x, Math.min(TRACK_LENGTH, leaderX - 3), rawDt * 3.5);
+        camOrbit.targetRadius = progress >= 0.88 ? 24 : 30;
+      } else {
+        camOrbit.targetLookAt.x = THREE.MathUtils.lerp(camOrbit.targetLookAt.x, Math.min(TRACK_LENGTH - 10, leaderX - 14), rawDt * 2.5);
+        camOrbit.targetRadius = 46;
+      }
+
+      updateRaceHUD();
+    }
+
+    function updateAnimationsAndFX(rawDt) {
+      const dt = rawDt * state.timeScale;
+      const t = clock.elapsedTime;
+
+      // Animate flowing water texture for Duck theme
+      if (animatedProps.waterTex) {
+        animatedProps.waterTex.offset.x -= rawDt * 0.38;
+      }
+
+      // Drift fluffy 3D clouds smoothly
+      for (const c of animatedProps.clouds) {
+        c.position.x += c.userData.speed * rawDt;
+        if (c.position.x > TRACK_LENGTH + 95) c.position.x = -45;
+      }
+
+      // Bounce cheering stadium crowd
+      const crowdExcitement = state.phase === 'racing' ? 7.5 : 2.5;
+      for (const spec of animatedProps.crowd) {
+        spec.position.y = spec.userData.baseY + Math.abs(Math.sin(t * crowdExcitement + spec.userData.phase)) * 0.28;
+      }
+
+      // Flutter trackside flags
+      for (const flag of animatedProps.flags) {
+        flag.rotation.y = Math.sin(t * 5.5 + flag.userData.phase) * 0.28;
+      }
+
+      for (const r of racers) {
+        if (r.stormTimer > 0) continue;
+        const speedNorm = Math.max(0.25, Math.abs(r.speed) / 8);
+        r.animPhase += dt * (state.phase === 'idle' ? 3.8 : 9.2 * speedNorm);
+
+        if (state.theme === 'duck') {
+          r.group.position.y = Math.sin(r.animPhase) * 0.16;
+          r.model.rotation.z = Math.sin(r.animPhase * 0.75) * 0.09;
+          const wingL = r.model.getObjectByName('wingL');
+          const wingR = r.model.getObjectByName('wingR');
+          if (wingL && wingR) {
+            const flap = Math.sin(r.animPhase * 1.6) * 0.45;
+            wingL.rotation.x = flap;
+            wingR.rotation.x = -flap;
+          }
+        } else if (state.theme === 'car') {
+          r.group.position.y = Math.abs(Math.sin(r.animPhase * 2.2)) * 0.07;
+        } else {
+          r.group.position.y = Math.abs(Math.sin(r.animPhase)) * 0.38;
+          const legL = r.model.getObjectByName('legL');
+          const legR = r.model.getObjectByName('legR');
+          if (legL && legR) {
+            legL.rotation.z = Math.sin(r.animPhase) * 0.85;
+            legR.rotation.z = -Math.sin(r.animPhase) * 0.85;
+          }
+          const armL = r.model.getObjectByName('armL');
+          const armR = r.model.getObjectByName('armR');
+          if (armL && armR) {
+            armL.rotation.z = -Math.sin(r.animPhase) * 0.9;
+            armR.rotation.z = Math.sin(r.animPhase) * 0.9;
+          }
+        }
+
+        // Spawn cute water splash / dust / turbo spark trail particles during race
+        if (state.phase === 'racing' && !r.finished && Math.random() < (r.boostTimer > 0 ? 0.55 : 0.16)) {
+          const pColor = r.boostTimer > 0
+            ? 0x38bdf8
+            : (state.theme === 'duck' ? 0xe0f2fe : (state.theme === 'car' ? 0xcbd5e1 : 0xfde68a));
+          const puff = new THREE.Mesh(
+            new THREE.SphereGeometry(r.boostTimer > 0 ? 0.28 : 0.2, 6, 6),
+            new THREE.MeshBasicMaterial({ color: pColor, transparent: true, opacity: 0.78 })
+          );
+          puff.position.set(
+            r.group.position.x - 1.15,
+            0.28 + Math.random() * 0.25,
+            r.group.position.z + (Math.random() - 0.5) * 0.55
+          );
+          fxGroup.add(puff);
+          trailParticles.push({ mesh: puff, life: 0.45, vy: 0.8 + Math.random() * 0.9 });
+        }
+      }
+
+      // Update trail particles
+      for (let i = trailParticles.length - 1; i >= 0; i--) {
+        const tp = trailParticles[i];
+        tp.life -= rawDt;
+        tp.mesh.position.y += tp.vy * rawDt;
+        tp.mesh.scale.multiplyScalar(1 + rawDt * 1.4);
+        tp.mesh.material.opacity = Math.max(0, tp.life * 1.7);
+        if (tp.life <= 0) {
+          fxGroup.remove(tp.mesh);
+          trailParticles.splice(i, 1);
+        }
+      }
+
+      // Update active FX (rocks & tornadoes)
+      for (let i = activeEffects.length - 1; i >= 0; i--) {
+        const fx = activeEffects[i];
+        fx.life -= rawDt;
+        if (fx.type === 'storm') {
+          fx.mesh.rotation.y += rawDt * 12;
+          fx.mesh.position.x -= rawDt * 3;
+        } else if (fx.type === 'rock') {
+          fx.mesh.rotation.x += rawDt * 4;
+        }
+        if (fx.life <= 0) {
+          fxGroup.remove(fx.mesh);
+          activeEffects.splice(i, 1);
+        }
+      }
+    }
+
+    function finishRace() {
+      state.phase = 'finished';
+      state.timeScale = 1.0;
+      document.getElementById('photofinish-overlay').classList.remove('active');
+      document.getElementById('btn-trigger-chaos').classList.add('hidden');
+      document.getElementById('btn-skip-race').classList.add('hidden');
+      document.getElementById('btn-start-race').classList.remove('hidden');
+      document.getElementById('theme-switcher').classList.remove('opacity-50', 'pointer-events-none');
+      setPhaseBadge('🏁 จบการแข่งขัน!', true);
+
+      const winners = state.finishedRacers.slice(0, state.winnerCount).map(r => r.name);
+      state.lastWinners = winners;
+      state.roundNumber += 1;
+
+      state.history.unshift({
+        round: state.roundNumber,
+        prize: state.prizeName,
+        winners: [...winners],
+        time: new Date().toLocaleTimeString('th-TH', { hour: '2-digit', minute: '2-digit' })
+      });
+      updateHistoryUI();
+      updateRaceHUD();
+
+      sfx.playFanfare();
+      launchConfetti();
+      showWinnerModal(winners);
+
+      if (state.ttsEnabled) {
+        setTimeout(() => announceWinnersThai(winners), 450);
+      } else {
+        setTimeout(() => sfx.playApplause(3.2), 850);
+      }
+    }
+
+    /*************************************************************************
+     * 7. WINNER MODAL & CONFETTI SYSTEM
+     *************************************************************************/
+    let confettiCanvas = null;
+    let confettiCtx = null;
+    let confettiParticles = [];
+
+    function showWinnerModal(winners) {
+      const modal = document.getElementById('winner-modal');
+      const prizeLabel = document.getElementById('modal-prize-label');
+      const listEl = document.getElementById('modal-winners-list');
+      if (!modal || !listEl) return;
+
+      if (prizeLabel) prizeLabel.textContent = state.prizeName;
+      const isSingle = winners.length === 1;
+      const medals = ['🥇', '🥈', '🥉'];
+
+      listEl.innerHTML = winners.map((w, idx) => `
+        <div class="px-5 py-3 rounded-2xl bg-gradient-to-br from-amber-400/25 via-orange-500/20 to-pink-500/25 border border-amber-300/60 shadow-[0_0_24px_rgba(245,158,11,0.35)]">
+          <div class="font-display font-black ${isSingle ? 'text-3xl sm:text-5xl' : 'text-xl sm:text-2xl'} text-white tracking-wide flex items-center gap-2">
+            <span>${medals[idx] || `#${idx + 1}`}</span>
+            <span>${escapeHTML(w)}</span>
+          </div>
+        </div>
+      `).join('');
+
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeWinnerModal() {
+      const modal = document.getElementById('winner-modal');
+      if (!modal) return;
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function resizeConfettiCanvas() {
+      confettiCanvas = document.getElementById('confetti-canvas');
+      if (!confettiCanvas) return;
+      confettiCanvas.width = window.innerWidth;
+      confettiCanvas.height = window.innerHeight;
+      confettiCtx = confettiCanvas.getContext('2d');
+    }
+
+    function launchConfetti() {
+      if (!confettiCanvas) resizeConfettiCanvas();
+      const colors = ['#fbbf24', '#f472b6', '#34d399', '#38bdf8', '#a78bfa', '#fb7185', '#fde047'];
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      for (let i = 0; i < 120; i++) {
+        const fromLeft = i % 2 === 0;
+        confettiParticles.push({
+          x: fromLeft ? w * 0.15 : w * 0.85,
+          y: h * 0.65,
+          vx: (fromLeft ? 1 : -1) * (4 + Math.random() * 11) + (Math.random() - 0.5) * 6,
+          vy: -(11 + Math.random() * 13),
+          size: 7 + Math.random() * 7,
+          color: colors[Math.floor(Math.random() * colors.length)],
+          rot: Math.random() * Math.PI * 2,
+          vrot: (Math.random() - 0.5) * 0.35,
+          life: 1.0
+        });
+      }
+    }
+
+    function updateConfetti() {
+      if (!confettiCtx) return;
+      confettiCtx.clearRect(0, 0, window.innerWidth, window.innerHeight);
+      for (let i = confettiParticles.length - 1; i >= 0; i--) {
+        const p = confettiParticles[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.vy += 0.32;
+        p.rot += p.vrot;
+        p.life -= 0.007;
+        if (p.life <= 0 || p.y > window.innerHeight + 20) {
+          confettiParticles.splice(i, 1);
+          continue;
+        }
+        confettiCtx.save();
+        confettiCtx.globalAlpha = Math.max(0, p.life);
+        confettiCtx.translate(p.x, p.y);
+        confettiCtx.rotate(p.rot);
+        confettiCtx.fillStyle = p.color;
+        confettiCtx.fillRect(-p.size / 2, -p.size / 2, p.size, p.size * 0.6);
+        confettiCtx.restore();
+      }
+    }
+
+    /*************************************************************************
+     * 8. MAIN ANIMATION LOOP
+     *************************************************************************/
+    function animate() {
+      requestAnimationFrame(animate);
+      const rawDt = Math.min(0.05, clock.getDelta());
+
+      updateRaceLogic(rawDt);
+      updateAnimationsAndFX(rawDt);
+      updateConfetti();
+
+      camOrbit.radius = THREE.MathUtils.lerp(camOrbit.radius, camOrbit.targetRadius, rawDt * 2.5);
+      camOrbit.currentLookAt.lerp(camOrbit.targetLookAt, rawDt * 3.5);
+
+      let shakeX = 0, shakeY = 0;
+      if (state.cameraShake > 0.01) {
+        shakeX = (Math.random() - 0.5) * state.cameraShake;
+        shakeY = (Math.random() - 0.5) * state.cameraShake;
+        state.cameraShake = Math.max(0, state.cameraShake - rawDt * 2.5);
+      }
+
+      camera.position.x = camOrbit.currentLookAt.x + camOrbit.radius * Math.sin(camOrbit.phi) * Math.sin(camOrbit.theta) + shakeX;
+      camera.position.y = camOrbit.currentLookAt.y + camOrbit.radius * Math.cos(camOrbit.phi) + shakeY;
+      camera.position.z = camOrbit.currentLookAt.z + camOrbit.radius * Math.sin(camOrbit.phi) * Math.cos(camOrbit.theta);
+      camera.lookAt(camOrbit.currentLookAt);
+
+      renderer.render(scene, camera);
+    }
+
+    /*************************************************************************
+     * 9. SETTINGS, HISTORY & UI EVENT BINDINGS
+     *************************************************************************/
+    function parseNamesInput(raw) {
+      return raw.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
+    }
+
+    function syncNameTextarea() {
+      const ta = document.getElementById('textarea-names');
+      const badge = document.getElementById('settings-name-count');
+      if (ta) ta.value = state.names.join('\n');
+      if (badge) badge.textContent = state.names.length;
+    }
+
+    function updateHistoryUI() {
+      const badge = document.getElementById('history-count-badge');
+      const container = document.getElementById('history-list-container');
+      if (badge) badge.textContent = state.history.length;
+      if (!container) return;
+
+      if (state.history.length === 0) {
+        container.innerHTML = '<div class="text-center text-slate-400 py-8 text-sm">ยังไม่มีประวัติผู้ชนะในเซสชันนี้</div>';
+        return;
+      }
+
+      container.innerHTML = state.history.map(item => `
+        <div class="p-3.5 rounded-2xl bg-slate-900/70 border border-white/10">
+          <div class="flex items-center justify-between text-xs text-slate-400 mb-1">
+            <span class="font-bold text-amber-300">รอบที่ ${item.round} • ${escapeHTML(item.prize)}</span>
+            <span>${escapeHTML(item.time)}</span>
+          </div>
+          <div class="flex flex-wrap gap-1.5 mt-1.5">
+            ${item.winners.map((w, i) => `<span class="px-2.5 py-1 rounded-lg bg-emerald-500/20 border border-emerald-400/40 text-emerald-200 text-xs font-semibold">#${i + 1} ${escapeHTML(w)}</span>`).join('')}
+          </div>
+        </div>
+      `).join('');
+    }
+
+    function openSettingsDrawer() {
+      const drawer = document.getElementById('settings-drawer');
+      const backdrop = document.getElementById('settings-backdrop');
+      syncNameTextarea();
+      backdrop.classList.remove('hidden');
+      requestAnimationFrame(() => {
+        backdrop.classList.remove('opacity-0');
+        drawer.classList.remove('translate-x-full');
+      });
+    }
+
+    function closeSettingsDrawer() {
+      const drawer = document.getElementById('settings-drawer');
+      const backdrop = document.getElementById('settings-backdrop');
+      backdrop.classList.add('opacity-0');
+      drawer.classList.add('translate-x-full');
+      setTimeout(() => backdrop.classList.add('hidden'), 300);
+    }
+
+    function openHistoryModal() {
+      updateHistoryUI();
+      const modal = document.getElementById('history-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeHistoryModal() {
+      const modal = document.getElementById('history-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function setupUIEvents() {
+      syncNameTextarea();
+
+      // Theme Switcher
+      const themeBtns = document.querySelectorAll('#theme-switcher button[data-theme]');
+      themeBtns.forEach(btn => {
+        btn.addEventListener('click', () => {
+          if (state.phase === 'countdown' || state.phase === 'racing') return;
+          sfx.playClick();
+          const newTheme = btn.getAttribute('data-theme');
+          state.theme = newTheme;
+          themeBtns.forEach(b => {
+            b.classList.remove('active-duck', 'active-car', 'active-runner', 'active-horse');
+            b.classList.add('text-slate-300');
+          });
+          btn.classList.remove('text-slate-300');
+          btn.classList.add('active-' + newTheme);
+          resetTrack(false);
+        });
+      });
+
+      // Race Controls
+      document.getElementById('btn-start-race').addEventListener('click', startRaceSequence);
+      document.getElementById('btn-trigger-chaos').addEventListener('click', () => {
+        if (state.phase === 'racing') triggerRandomItemEvent(true);
+      });
+      document.getElementById('btn-skip-race').addEventListener('click', skipToFinish);
+      document.getElementById('btn-reset-track').addEventListener('click', () => resetTrack(true));
+
+      // Camera Mode Toggle
+      document.getElementById('btn-toggle-cam').addEventListener('click', () => {
+        sfx.playClick();
+        state.camMode = state.camMode === 'leader' ? 'wide' : 'leader';
+        const label = document.getElementById('label-cam-mode');
+        if (label) label.textContent = state.camMode === 'leader' ? 'ตามผู้นำ' : 'มุมกว้าง';
+        showToast(state.camMode === 'leader' ? 'มุมกล้อง: ตามติดกลุ่มผู้นำ' : 'มุมกล้อง: มุมกว้างเห็นทั้งขบวน');
+      });
+
+      // Audio & Fullscreen Toggles
+      const btnSfx = document.getElementById('btn-toggle-sfx');
+      btnSfx.addEventListener('click', () => {
+        state.sfxEnabled = !state.sfxEnabled;
+        btnSfx.classList.toggle('text-emerald-300', state.sfxEnabled);
+        btnSfx.classList.toggle('text-slate-500', !state.sfxEnabled);
+        btnSfx.querySelector('i').className = state.sfxEnabled ? 'fa-solid fa-volume-high' : 'fa-solid fa-volume-xmark';
+        showToast(state.sfxEnabled ? 'เปิดเสียงเอฟเฟกต์ (SFX)' : 'ปิดเสียงเอฟเฟกต์ (SFX)');
+      });
+
+      const btnTts = document.getElementById('btn-toggle-tts');
+      const toggleTtsDrawer = document.getElementById('toggle-tts-drawer');
+      const syncTtsUI = () => {
+        btnTts.classList.toggle('text-sky-300', state.ttsEnabled);
+        btnTts.classList.toggle('text-slate-500', !state.ttsEnabled);
+        if (toggleTtsDrawer) toggleTtsDrawer.checked = state.ttsEnabled;
+      };
+      btnTts.addEventListener('click', () => {
+        state.ttsEnabled = !state.ttsEnabled;
+        if (!state.ttsEnabled) stopThaiSpeech();
+        syncTtsUI();
+        showToast(state.ttsEnabled ? 'เปิดเสียงประกาศชื่อภาษาไทย' : 'ปิดเสียงประกาศชื่อ');
+      });
+      if (toggleTtsDrawer) {
+        toggleTtsDrawer.addEventListener('change', () => {
+          state.ttsEnabled = toggleTtsDrawer.checked;
+          if (!state.ttsEnabled) stopThaiSpeech();
+          syncTtsUI();
+        });
+      }
+
+      document.getElementById('btn-fullscreen').addEventListener('click', () => {
+        if (!document.fullscreenElement) {
+          if (document.documentElement.requestFullscreen) document.documentElement.requestFullscreen().catch(() => {});
+        } else {
+          if (document.exitFullscreen) document.exitFullscreen().catch(() => {});
+        }
+      });
+
+      // Settings Drawer
+      document.getElementById('btn-open-settings').addEventListener('click', () => {
+        sfx.playClick();
+        openSettingsDrawer();
+      });
+      document.getElementById('btn-close-settings').addEventListener('click', closeSettingsDrawer);
+      document.getElementById('settings-backdrop').addEventListener('click', closeSettingsDrawer);
+
+      // TTS Settings inside Drawer
+      document.getElementById('select-tts-engine').addEventListener('change', e => {
+        state.ttsEngine = e.target.value;
+        if (state.ttsEngine === 'online') updateTtsStatusUI('เลือกใช้เสียงภาษาไทยออนไลน์');
+        else loadThaiVoices();
+      });
+      document.getElementById('select-tts-voice').addEventListener('change', e => {
+        state.ttsVoiceURI = e.target.value;
+      });
+      document.getElementById('range-tts-rate').addEventListener('input', e => {
+        state.ttsRate = parseFloat(e.target.value);
+        document.getElementById('label-tts-rate').textContent = state.ttsRate.toFixed(2) + 'x';
+      });
+      document.getElementById('range-tts-pitch').addEventListener('input', e => {
+        state.ttsPitch = parseFloat(e.target.value);
+        document.getElementById('label-tts-pitch').textContent = state.ttsPitch.toFixed(2);
+      });
+      document.getElementById('input-tts-prefix').addEventListener('input', e => {
+        state.ttsPrefix = e.target.value;
+      });
+      document.getElementById('btn-test-tts').addEventListener('click', () => {
+        warmUpSpeech();
+        const sample = state.names[0] || 'สมชาย';
+        const prefix = stripEmojis(state.ttsPrefix || 'ขอแสดงความยินดีกับผู้เข้าเส้นชัย ได้แก่');
+        speakThaiText(`${prefix} คุณ ${normalizeThaiTitles(sample)} ขอเสียงปรบมือด้วยครับ`);
+      });
+
+      // Names Input & File Import
+      const taNames = document.getElementById('textarea-names');
+      taNames.addEventListener('input', () => {
+        document.getElementById('settings-name-count').textContent = parseNamesInput(taNames.value).length;
+      });
+
+      document.getElementById('btn-reset-names').addEventListener('click', () => {
+        state.names = [...DEFAULT_NAMES];
+        syncNameTextarea();
+        showToast('รีเซ็ตรายชื่อเป็นค่าเริ่มต้นแล้ว', 'info');
+      });
+
+      document.getElementById('file-import').addEventListener('change', e => {
+        const file = e.target.files[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = ev => {
+          const parsed = parseNamesInput(ev.target.result || '');
+          if (parsed.length > 0) {
+            taNames.value = parsed.join('\n');
+            document.getElementById('settings-name-count').textContent = parsed.length;
+            showToast(`นำเข้า ${parsed.length} รายชื่อสำเร็จ! กดบันทึกเพื่อจัดแถวใหม่`, 'success');
+          } else {
+            showToast('ไม่พบรายชื่อในไฟล์ที่เลือก', 'warning');
+          }
+        };
+        reader.readAsText(file, 'UTF-8');
+        e.target.value = '';
+      });
+
+      // Apply Settings
+      document.getElementById('btn-apply-settings').addEventListener('click', () => {
+        sfx.playClick();
+        const parsed = parseNamesInput(taNames.value);
+        if (parsed.length < 2) {
+          showToast('กรุณาใส่รายชื่ออย่างน้อย 2 คน', 'warning');
+          return;
+        }
+        state.names = parsed;
+        state.prizeName = document.getElementById('input-prize-name').value.trim() || 'รางวัลประจำรอบ 🏆';
+        state.winnerCount = parseInt(document.getElementById('select-winner-count').value, 10) || 1;
+        state.duration = parseInt(document.getElementById('select-race-duration').value, 10) || 20;
+        state.chaosLevel = document.getElementById('select-chaos-level').value || 'normal';
+        state.autoRemoveWinners = document.getElementById('toggle-auto-remove').checked;
+
+        document.getElementById('hud-prize-name').textContent = state.prizeName;
+        closeSettingsDrawer();
+        resetTrack(false);
+        showToast(`อัปเดตสนามแข่งเรียบร้อย (${state.names.length} คน)`, 'success');
+      });
+
+      // Winner Modal Buttons
+      document.getElementById('btn-replay-tts').addEventListener('click', () => {
+        warmUpSpeech();
+        announceWinnersThai(state.lastWinners);
+      });
+      document.getElementById('btn-play-applause').addEventListener('click', () => {
+        sfx.playApplause(3.2);
+        launchConfetti();
+      });
+      document.getElementById('btn-stop-tts').addEventListener('click', stopThaiSpeech);
+
+      document.getElementById('btn-next-round').addEventListener('click', () => {
+        stopThaiSpeech();
+        if (state.autoRemoveWinners && state.lastWinners.length > 0) {
+          const winSet = new Set(state.lastWinners);
+          state.names = state.names.filter(n => !winSet.has(n));
+          syncNameTextarea();
+        }
+        closeWinnerModal();
+        resetTrack(true);
+      });
+
+      document.getElementById('btn-reroll-absent').addEventListener('click', () => {
+        stopThaiSpeech();
+        if (state.lastWinners.length > 0) {
+          const absentSet = new Set(state.lastWinners);
+          state.names = state.names.filter(n => !absentSet.has(n));
+          syncNameTextarea();
+        }
+        closeWinnerModal();
+        resetTrack(false);
+        if (state.names.length >= Math.max(2, state.winnerCount)) {
+          showToast('ตัดชื่อผู้ไม่อยู่ในงานออกแล้ว กำลังปล่อยตัวใหม่!', 'warning');
+          setTimeout(() => startRaceSequence(), 350);
+        } else {
+          showToast('รายชื่อคงเหลือไม่เพียงพอสำหรับแข่งใหม่', 'error');
+        }
+      });
+
+      document.getElementById('btn-view-history-modal').addEventListener('click', () => {
+        closeWinnerModal();
+        openHistoryModal();
+      });
+
+      // History Modal Buttons
+      document.getElementById('btn-open-history-drawer').addEventListener('click', () => {
+        closeSettingsDrawer();
+        openHistoryModal();
+      });
+      document.getElementById('btn-close-history').addEventListener('click', closeHistoryModal);
+
+      document.getElementById('btn-copy-history').addEventListener('click', () => {
+        if (state.history.length === 0) {
+          showToast('ยังไม่มีประวัติผู้ชนะให้คัดลอก', 'warning');
+          return;
+        }
+        const text = state.history.map(h => `รอบที่ ${h.round} (${h.prize}): ${h.winners.join(', ')}`).join('\n');
+        const tempTa = document.createElement('textarea');
+        tempTa.value = text;
+        document.body.appendChild(tempTa);
+        tempTa.select();
+        try {
+          document.execCommand('copy');
+          showToast('คัดลอกประวัติผู้ชนะแล้ว!', 'success');
+        } catch (err) {
+          showToast('ไม่สามารถคัดลอกได้', 'error');
+        }
+        document.body.removeChild(tempTa);
+      });
+
+      document.getElementById('btn-clear-history').addEventListener('click', () => {
+        state.history = [];
+        state.roundNumber = 0;
+        updateHistoryUI();
+        showToast('ล้างประวัติผู้ชนะแล้ว', 'info');
+      });
+    }
+
+    /*************************************************************************
+     * 10. BOOTSTRAP
+     *************************************************************************/
+    window.onload = function () {
+      try {
+        initThree();
+        setupUIEvents();
+        resizeConfettiCanvas();
+        animate();
+      } catch (err) {
+        console.error('Initialization error:', err);
+      }
+    };
+  </script>
+</body>
+</html>
