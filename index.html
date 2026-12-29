@@ -120,6 +120,9 @@
   <!-- Interactive 3D Ambient Canvas -->
   <div id="bg-canvas-container"></div>
 
+  <!-- Hidden Top-Level Audio Player for Online Thai TTS Fallback -->
+  <audio id="hub-tts-audio" referrerpolicy="no-referrer" preload="auto" class="hidden"></audio>
+
   <!-- Main Hub Wrapper -->
   <div class="relative z-10 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6 sm:py-8 flex flex-col min-h-screen">
 
@@ -130,7 +133,7 @@
           <i class="fa-solid fa-gamepad"></i>
         </div>
         <div>
-          <div class="inline-flex items-center gap-2 text-xs font-bold uppercase tracking-widest text-pink-400">
+          <div class="inline-flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-widest text-pink-400">
             <span>STAGE LAUNCHER 3D</span>
             <span class="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse"></span>
             <span id="hub-count-badge" class="text-sky-400">4 เกมพร้อมใช้งาน</span>
@@ -138,17 +141,22 @@
           <h1 class="font-display font-black text-2xl sm:text-3xl tracking-tight leading-tight">
             ศูนย์รวมเกมสุ่มรายชื่อ & ของรางวัล 3D
           </h1>
-          <p class="text-xs sm:text-sm opacity-75 mt-0.5">
-            เปิดเล่นบนเวทีได้ทันที หรือเลือกไฟล์ <code class="px-1.5 py-0.5 rounded bg-sky-500/20 text-sky-400 font-mono text-xs">.html</code> จากเครื่องเพื่อเชื่อมต่อเข้าศูนย์รวม
+          <p id="hub-tts-status" class="text-xs sm:text-sm opacity-80 mt-0.5 text-sky-400">
+            🔊 กำลังเตรียมระบบเสียงประกาศภาษาไทย...
           </p>
         </div>
       </div>
 
       <!-- Quick Action Toolbar -->
       <div class="flex flex-wrap items-center gap-2 sm:gap-2.5">
+        <button id="btn-test-hub-tts" title="ทดสอบและปลดล็อกเสียงประกาศภาษาไทยก่อนเริ่มงาน" class="px-4 py-2.5 rounded-2xl bg-sky-500/20 hover:bg-sky-500/35 border border-sky-400/50 text-sky-400 font-bold text-xs sm:text-sm flex items-center gap-2 transition active:scale-95">
+          <i class="fa-solid fa-volume-high"></i>
+          <span>ทดสอบเสียงไทย</span>
+        </button>
+
         <button id="btn-open-master-list" class="px-4 py-2.5 rounded-2xl bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/40 text-amber-400 font-semibold text-xs sm:text-sm flex items-center gap-2 transition active:scale-95">
           <i class="fa-solid fa-clipboard-list"></i>
-          <span>คลังรายชื่อ/ของรางวัล</span>
+          <span>คลังรายชื่อ/รางวัล</span>
         </button>
 
         <button id="btn-add-game" class="px-4 py-2.5 rounded-2xl bg-emerald-500/20 hover:bg-emerald-500/30 border border-emerald-400/40 text-emerald-400 font-semibold text-xs sm:text-sm flex items-center gap-2 transition active:scale-95">
@@ -194,22 +202,31 @@
       </div>
     </section>
 
-    <!-- ==================== QUICK LOCAL FILE DROP INFO ==================== -->
-    <div id="global-drop-banner" class="glass-card rounded-2xl px-4 py-3 mb-6 flex flex-col sm:flex-row sm:items-center justify-between gap-3 border-sky-400/30">
+    <!-- ==================== QUICK LOCAL FILE DROP & AUDIO BRIDGE INFO ==================== -->
+    <div id="global-drop-banner" class="glass-card rounded-2xl px-4 py-3 mb-6 flex flex-col lg:flex-row lg:items-center justify-between gap-3 border-sky-400/30">
       <div class="flex items-center gap-3 text-xs sm:text-sm">
         <div class="w-9 h-9 rounded-xl bg-sky-500/20 text-sky-400 flex items-center justify-center shrink-0">
-          <i class="fa-solid fa-folder-open"></i>
+          <i class="fa-solid fa-microphone-lines"></i>
         </div>
         <div>
-          <span class="font-bold text-sky-400">วิธีใช้งานร่วมกับไฟล์ที่ดาวน์โหลดไว้:</span>
-          <span class="opacity-85">วางไฟล์ <code class="font-mono text-xs px-1 rounded bg-slate-500/20">game-hub-3d.html</code> ไว้ในโฟลเดอร์เดียวกับไฟล์เกมทั้งหมด หรือกดปุ่ม <strong>"แนบไฟล์ .html"</strong> บนการ์ด / ลากไฟล์มาวางเพื่อเปิดเล่นในหน้านี้ได้ทันที</span>
+          <span class="font-bold text-sky-400">ระบบเสียงประกาศภาษาไทยอัตโนมัติ (Audio Bridge):</span>
+          <span class="opacity-85">กดปุ่ม <strong>"ทดสอบเสียงไทย"</strong> ด้านบน 1 ครั้งเพื่อปลดล็อกเสียง หรือเลือกโหมดเปิดเกมเป็น <strong>แท็บใหม่</strong> หากต้องการเปิดแยกหน้าจอเต็ม 100%</span>
         </div>
       </div>
-      <label for="bulk-file-input" class="cursor-pointer shrink-0 px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 shadow transition active:scale-95">
-        <i class="fa-solid fa-upload"></i>
-        <span>โหลดหลายไฟล์พร้อมกัน</span>
-      </label>
-      <input id="bulk-file-input" type="file" accept=".html,.htm" multiple class="hidden" />
+
+      <div class="flex flex-wrap items-center gap-2 shrink-0">
+        <select id="select-hub-tts-mode" title="เลือกระบบเสียงประกาศภาษาไทย" class="rounded-xl bg-slate-800/90 text-white border border-sky-400/40 px-3 py-2 text-xs font-semibold focus:outline-none focus:border-sky-400">
+          <option value="auto" selected>🔊 เสียงไทย: อัตโนมัติ (ในเครื่อง + ออนไลน์)</option>
+          <option value="online">🌐 เสียงไทย: ออนไลน์เท่านั้น</option>
+          <option value="browser">💻 เสียงไทย: ในเครื่องเท่านั้น</option>
+        </select>
+
+        <label for="bulk-file-input" class="cursor-pointer px-4 py-2 rounded-xl bg-sky-500 hover:bg-sky-400 text-white font-semibold text-xs sm:text-sm flex items-center justify-center gap-2 shadow transition active:scale-95">
+          <i class="fa-solid fa-upload"></i>
+          <span>โหลดไฟล์ .html</span>
+        </label>
+        <input id="bulk-file-input" type="file" accept=".html,.htm" multiple class="hidden" />
+      </div>
     </div>
 
     <!-- ==================== GAME CARDS GRID ==================== -->
@@ -219,7 +236,7 @@
 
     <!-- ==================== FOOTER ==================== -->
     <footer class="mt-8 pt-4 border-t border-slate-500/20 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs opacity-65">
-      <div>🎮 3D Lucky Draw & Prize Game Hub • ออกแบบเพื่อใช้งานบนจอเวทีงานกิจกรรม</div>
+      <div>🎮 3D Lucky Draw & Prize Game Hub • พร้อมระบบ Top-Level Thai Voice Bridge สำหรับ GitHub Pages</div>
       <div class="flex items-center gap-3">
         <button id="btn-reset-hub" class="hover:text-rose-400 underline transition">รีเซ็ตรายการเกมเริ่มต้น</button>
       </div>
@@ -239,6 +256,10 @@
       </div>
 
       <div class="flex items-center gap-2">
+        <button id="btn-player-test-tts" title="ทดสอบเสียงประกาศภาษาไทย" class="px-3 py-1.5 rounded-xl bg-emerald-500/20 hover:bg-emerald-500/35 border border-emerald-400/40 text-emerald-300 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
+          <i class="fa-solid fa-volume-high"></i>
+          <span class="hidden sm:inline">เช็กเสียงไทย</span>
+        </button>
         <button id="btn-player-reload" title="รีโหลดเกม" class="px-3 py-1.5 rounded-xl bg-white/10 hover:bg-white/20 text-slate-200 text-xs sm:text-sm font-semibold flex items-center gap-1.5 transition">
           <i class="fa-solid fa-rotate-right"></i>
           <span class="hidden sm:inline">รีโหลด</span>
@@ -254,9 +275,9 @@
       </div>
     </div>
 
-    <!-- Embedded Game Iframe -->
+    <!-- Embedded Game Iframe (with autoplay & audio permissions) -->
     <div class="relative flex-1 bg-black">
-      <iframe id="player-iframe" class="w-full h-full border-0" allow="autoplay; fullscreen"></iframe>
+      <iframe id="player-iframe" class="w-full h-full border-0" allow="autoplay; fullscreen; speaker-selection"></iframe>
     </div>
   </div>
 
@@ -328,7 +349,6 @@
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-4 py-4 overflow-y-auto flex-1">
-        <!-- Master Names -->
         <div class="flex flex-col gap-2">
           <div class="flex items-center justify-between">
             <label class="text-xs font-bold uppercase tracking-wider text-sky-400">👥 รายชื่อผู้เข้าร่วม (<span id="master-names-count">0</span>)</label>
@@ -339,7 +359,6 @@
           <textarea id="textarea-master-names" rows="10" class="w-full rounded-xl bg-slate-500/15 border border-slate-500/30 p-3 text-sm leading-relaxed focus:outline-none focus:border-sky-400"></textarea>
         </div>
 
-        <!-- Master Prizes -->
         <div class="flex flex-col gap-2">
           <div class="flex items-center justify-between">
             <label class="text-xs font-bold uppercase tracking-wider text-pink-400">🎁 รายการของรางวัล (<span id="master-prizes-count">0</span>)</label>
@@ -449,10 +468,285 @@
       blobUrls: {}, // gameId -> { url, loadedFileName }
       activeFilter: 'all',
       searchQuery: '',
-      theme: 'dark', // 'dark' | 'pastel'
+      theme: 'dark',
+      ttsMode: 'auto', // 'auto' | 'online' | 'browser'
       bindingGameId: null,
       currentPlayingUrl: null
     };
+
+    /*************************************************************************
+     * 1.5 TOP-LEVEL THAI TTS ENGINE & IFRAME AUDIO BRIDGE
+     * Solves browser iframe speechSynthesis & autoplay restrictions!
+     *************************************************************************/
+    const hubTts = {
+      voices: [],
+      unlocked: false,
+      queueId: 0,
+      currentUtter: null,
+      speakTimer: null,
+      watchdogTimer: null
+    };
+
+    function updateHubTtsStatus(msg) {
+      const el = document.getElementById('hub-tts-status');
+      if (el) el.textContent = msg;
+    }
+
+    function getHubVoicePriority(v) {
+      const name = (v.name || '').toLowerCase();
+      if (name.includes('google') && (name.includes('ไทย') || name.includes('thai'))) return 1;
+      if (name.includes('premwadee')) return 2;
+      if (name.includes('niwat')) return 3;
+      if (name.includes('kanya')) return 4;
+      if ((v.lang || '').toLowerCase() === 'th-th') return 5;
+      if ((v.lang || '').toLowerCase().startsWith('th')) return 6;
+      return 99;
+    }
+
+    function loadHubThaiVoices() {
+      if (!('speechSynthesis' in window)) {
+        updateHubTtsStatus('🔊 พร้อมใช้งานเสียงประกาศภาษาไทย (โหมดออนไลน์อัตโนมัติ)');
+        return;
+      }
+      const all = window.speechSynthesis.getVoices() || [];
+      hubTts.voices = all
+        .filter(v => (v.lang || '').toLowerCase().startsWith('th') || (v.name || '').toLowerCase().includes('thai') || (v.name || '').includes('ไทย'))
+        .sort((a, b) => getHubVoicePriority(a) - getHubVoicePriority(b));
+
+      if (hubTts.voices.length > 0) {
+        updateHubTtsStatus(`🔊 ระบบเสียงประกาศภาษาไทยพร้อมใช้งาน (พบ ${hubTts.voices.length} เสียงไทยในเครื่อง + สำรองออนไลน์)`);
+      } else {
+        updateHubTtsStatus('🔊 พร้อมใช้งานเสียงประกาศภาษาไทย (สลับเป็นเสียงออนไลน์อัตโนมัติ)');
+      }
+    }
+
+    if ('speechSynthesis' in window) {
+      loadHubThaiVoices();
+      window.speechSynthesis.onvoiceschanged = loadHubThaiVoices;
+      setTimeout(loadHubThaiVoices, 400);
+      setTimeout(loadHubThaiVoices, 1300);
+    }
+
+    function unlockHubThaiAudio() {
+      if (hubTts.unlocked) return;
+      hubTts.unlocked = true;
+      try {
+        if ('speechSynthesis' in window) {
+          window.speechSynthesis.resume();
+          const silent = new SpeechSynthesisUtterance('');
+          silent.volume = 0;
+          window.speechSynthesis.speak(silent);
+        }
+      } catch (e) {}
+      try {
+        const audioEl = document.getElementById('hub-tts-audio');
+        if (audioEl) audioEl.volume = 1.0;
+      } catch (e) {}
+    }
+
+    function stripEmojisHub(text) {
+      return String(text || '')
+        .replace(/([\u2700-\u27BF]|[\uE000-\uF8FF]|\uD83C[\uDC00-\uDFFF]|\uD83D[\uDC00-\uDFFF]|[\u2011-\u26FF]|\uD83E[\uDD10-\uDDFF])/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+    }
+
+    function splitHubThaiChunks(text, maxLen = 140) {
+      const words = text.split(/\s+/);
+      const chunks = [];
+      let cur = '';
+      for (const w of words) {
+        if ((cur + ' ' + w).trim().length <= maxLen) {
+          cur = (cur + ' ' + w).trim();
+        } else {
+          if (cur) chunks.push(cur);
+          cur = w;
+        }
+      }
+      if (cur) chunks.push(cur);
+      return chunks;
+    }
+
+    function stopHubThaiSpeech() {
+      hubTts.queueId++;
+      if (hubTts.speakTimer) { clearTimeout(hubTts.speakTimer); hubTts.speakTimer = null; }
+      if (hubTts.watchdogTimer) { clearTimeout(hubTts.watchdogTimer); hubTts.watchdogTimer = null; }
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+      hubTts.currentUtter = null;
+      const audioEl = document.getElementById('hub-tts-audio');
+      if (audioEl) {
+        try {
+          audioEl.pause();
+          audioEl.currentTime = 0;
+          audioEl.onended = null;
+          audioEl.onerror = null;
+        } catch (e) {}
+      }
+    }
+
+    function speakHubThaiOnline(cleanText, rate = 0.95, onComplete = null) {
+      const audioEl = document.getElementById('hub-tts-audio');
+      if (!audioEl) {
+        if (typeof onComplete === 'function') onComplete();
+        return;
+      }
+      const myId = ++hubTts.queueId;
+      const chunks = splitHubThaiChunks(cleanText, 140);
+      let idx = 0;
+
+      const playChunk = (clientParam = 'tw-ob') => {
+        if (myId !== hubTts.queueId) return;
+        if (idx >= chunks.length) {
+          if (typeof onComplete === 'function') onComplete();
+          return;
+        }
+        const q = encodeURIComponent(chunks[idx]);
+        audioEl.src = `https://translate.google.com/translate_tts?ie=UTF-8&tl=th&client=${clientParam}&q=${q}`;
+        audioEl.playbackRate = Math.max(0.75, Math.min(1.25, rate || 0.95));
+        audioEl.onended = () => {
+          idx++;
+          playChunk('tw-ob');
+        };
+        audioEl.onerror = () => {
+          if (myId !== hubTts.queueId) return;
+          if (clientParam === 'tw-ob') {
+            // Retry with alternate Google TTS client parameter
+            playChunk('gtx');
+          } else {
+            showToast('ไม่สามารถโหลดเสียงออนไลน์ได้ ลองกดปุ่ม "แท็บใหม่" หรือใช้เสียงในเครื่อง', 'warning');
+            if (typeof onComplete === 'function') onComplete();
+          }
+        };
+        const p = audioEl.play();
+        if (p && typeof p.catch === 'function') {
+          p.catch(() => {
+            if (myId !== hubTts.queueId) return;
+            showToast('กรุณากดปุ่ม "🔊 ทดสอบเสียงไทย" เพื่ออนุญาตเสียงบนเบราว์เซอร์', 'warning');
+          });
+        }
+      };
+
+      playChunk('tw-ob');
+    }
+
+    function speakHubThaiBrowser(cleanText, opts = {}, allowFallback = true, onComplete = null) {
+      if (!('speechSynthesis' in window)) {
+        if (allowFallback) speakHubThaiOnline(cleanText, opts.rate, onComplete);
+        return;
+      }
+      const myId = ++hubTts.queueId;
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+
+      hubTts.speakTimer = setTimeout(() => {
+        if (myId !== hubTts.queueId) return;
+        const utter = new SpeechSynthesisUtterance(cleanText);
+        utter.lang = 'th-TH';
+        utter.rate = opts.rate || 0.95;
+        utter.pitch = opts.pitch || 1.05;
+        utter.volume = 1.0;
+
+        if (opts.voiceURI && hubTts.voices.length > 0) {
+          const matched = hubTts.voices.find(v => v.voiceURI === opts.voiceURI);
+          if (matched) utter.voice = matched;
+        } else if (hubTts.voices.length > 0) {
+          utter.voice = hubTts.voices[0];
+        }
+
+        let started = false;
+        let finished = false;
+        hubTts.currentUtter = utter;
+
+        utter.onstart = () => {
+          started = true;
+          if (hubTts.watchdogTimer) { clearTimeout(hubTts.watchdogTimer); hubTts.watchdogTimer = null; }
+        };
+        utter.onend = () => {
+          hubTts.currentUtter = null;
+          if (!finished && myId === hubTts.queueId) {
+            finished = true;
+            if (typeof onComplete === 'function') onComplete();
+          }
+        };
+        utter.onerror = () => {
+          hubTts.currentUtter = null;
+          if (hubTts.watchdogTimer) { clearTimeout(hubTts.watchdogTimer); hubTts.watchdogTimer = null; }
+          if (allowFallback && myId === hubTts.queueId) {
+            speakHubThaiOnline(cleanText, opts.rate, onComplete);
+          }
+        };
+
+        try {
+          window.speechSynthesis.resume();
+          window.speechSynthesis.speak(utter);
+        } catch (err) {
+          if (allowFallback) speakHubThaiOnline(cleanText, opts.rate, onComplete);
+          return;
+        }
+
+        if (allowFallback) {
+          hubTts.watchdogTimer = setTimeout(() => {
+            if (!started && myId === hubTts.queueId) {
+              try { window.speechSynthesis.cancel(); } catch (e) {}
+              speakHubThaiOnline(cleanText, opts.rate, onComplete);
+            }
+          }, 1150);
+        }
+      }, 90);
+    }
+
+    function speakHubThaiText(text, onComplete = null, opts = {}) {
+      unlockHubThaiAudio();
+      stopHubThaiSpeech();
+      const cleanText = stripEmojisHub(text);
+      if (!cleanText) {
+        if (typeof onComplete === 'function') onComplete();
+        return;
+      }
+      const mode = opts.engine || hubState.ttsMode || 'auto';
+      if (mode === 'online') {
+        speakHubThaiOnline(cleanText, opts.rate, onComplete);
+      } else if (mode === 'browser') {
+        speakHubThaiBrowser(cleanText, opts, false, onComplete);
+      } else {
+        if (hubTts.voices.length === 0) {
+          speakHubThaiOnline(cleanText, opts.rate, onComplete);
+        } else {
+          speakHubThaiBrowser(cleanText, opts, true, onComplete);
+        }
+      }
+    }
+
+    // Automatically bridge child game iframe's Thai TTS to top-level index.html!
+    function bridgeIframeThaiTTS(iframe) {
+      try {
+        const win = iframe.contentWindow;
+        if (!win) return;
+
+        // Route game's speakThaiText & stopThaiSpeech through top-level index.html
+        win.speakThaiText = function (text, onComplete) {
+          const childState = win.state || {};
+          const engine = hubState.ttsMode !== 'auto' ? hubState.ttsMode : (childState.ttsEngine || 'auto');
+          speakHubThaiText(text, onComplete, {
+            engine,
+            rate: childState.ttsRate || 0.95,
+            pitch: childState.ttsPitch || 1.05,
+            voiceURI: childState.ttsVoiceURI || ''
+          });
+        };
+
+        win.stopThaiSpeech = function () {
+          stopHubThaiSpeech();
+        };
+
+        // Ensure first click inside iframe also unlocks top-level audio
+        win.addEventListener('pointerdown', unlockHubThaiAudio, { passive: true });
+      } catch (e) {
+        // Cross-origin (e.g. local file:// protocol without server)
+        console.warn('Iframe TTS bridge skipped (cross-origin):', e);
+      }
+    }
 
     /*************************************************************************
      * 2. HELPERS & TOAST
@@ -651,14 +945,12 @@
         const lower = file.name.toLowerCase();
         if (!lower.endsWith('.html') && !lower.endsWith('.htm')) return;
 
-        // Try matching by id, filename, or altFilenames
         let target = hubState.games.find(g =>
           g.filename.toLowerCase() === lower ||
           (g.altFilenames || []).some(alt => alt.toLowerCase() === lower) ||
           lower.includes(g.id.toLowerCase())
         );
 
-        // Fuzzy keyword fallback
         if (!target) {
           if (lower.includes('chibi') || lower.includes('prize')) {
             target = hubState.games.find(g => g.id === 'chibi_prize_arcade_3d');
@@ -675,7 +967,6 @@
           bindFileToGame(target.id, file);
           matchedCount++;
         } else {
-          // Create a new card automatically for unrecognized HTML files
           const newId = 'custom_' + Date.now() + '_' + Math.floor(Math.random() * 999);
           hubState.games.push({
             id: newId,
@@ -708,6 +999,7 @@
     }
 
     function launchGameInModal(gameId) {
+      unlockHubThaiAudio();
       const game = hubState.games.find(g => g.id === gameId);
       if (!game) return;
       const url = getGameLaunchUrl(game);
@@ -720,6 +1012,9 @@
         : `เส้นทางไฟล์: ${game.filename}`;
 
       const iframe = document.getElementById('player-iframe');
+      iframe.onload = function () {
+        bridgeIframeThaiTTS(iframe);
+      };
       iframe.src = url;
 
       const modal = document.getElementById('player-modal');
@@ -728,8 +1023,10 @@
     }
 
     function closePlayerModal() {
+      stopHubThaiSpeech();
       const modal = document.getElementById('player-modal');
       const iframe = document.getElementById('player-iframe');
+      iframe.onload = null;
       iframe.src = 'about:blank';
       modal.classList.add('hidden');
       modal.classList.remove('flex');
@@ -872,6 +1169,23 @@
     }
 
     function setupEvents() {
+      // Unlock audio on first user interaction anywhere on index.html
+      window.addEventListener('pointerdown', unlockHubThaiAudio, { once: true, passive: true });
+
+      // Test Thai Voice buttons (Header & Player Bar)
+      const runTestVoice = () => {
+        showToast('🔊 กำลังทดสอบเสียงประกาศภาษาไทย...', 'info');
+        speakHubThaiText('สวัสดีครับ ระบบเสียงประกาศภาษาไทยพร้อมใช้งานบนเวทีแล้วครับ');
+      };
+      document.getElementById('btn-test-hub-tts').addEventListener('click', runTestVoice);
+      document.getElementById('btn-player-test-tts').addEventListener('click', runTestVoice);
+
+      // TTS Mode Selector
+      document.getElementById('select-hub-tts-mode').addEventListener('change', e => {
+        hubState.ttsMode = e.target.value;
+        showToast(`เปลี่ยนโหมดเสียงไทยเป็น: ${e.target.options[e.target.selectedIndex].text}`, 'info');
+      });
+
       // Filter Bar
       const filterBtns = document.querySelectorAll('#filter-bar button[data-filter]');
       filterBtns.forEach(btn => {
@@ -949,7 +1263,10 @@
       document.getElementById('btn-player-close').addEventListener('click', closePlayerModal);
       document.getElementById('btn-player-reload').addEventListener('click', () => {
         const iframe = document.getElementById('player-iframe');
-        if (hubState.currentPlayingUrl) iframe.src = hubState.currentPlayingUrl;
+        if (hubState.currentPlayingUrl) {
+          iframe.onload = () => bridgeIframeThaiTTS(iframe);
+          iframe.src = hubState.currentPlayingUrl;
+        }
       });
       document.getElementById('btn-player-newtab').addEventListener('click', () => {
         if (hubState.currentPlayingUrl) window.open(hubState.currentPlayingUrl, '_blank', 'noopener');
